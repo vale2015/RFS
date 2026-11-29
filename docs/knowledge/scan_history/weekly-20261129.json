@@ -1,0 +1,195 @@
+{
+  "base_repository_commit": "7e15291c7471729ac1449c0d922ee65837b85997",
+  "observations": [
+    {
+      "availability": "available",
+      "canonical_url": "https://platform.claude.com/docs/en/release-notes/overview",
+      "constraints": [
+        "Mythos 5.2 is limited to organizations verified through Anthropic programs.",
+        "Pricing is higher than prior models; cost impact on RFS not assessed."
+      ],
+      "evidence_type": "release_note",
+      "kind": "product_release",
+      "published_date": "2026-11-09",
+      "publisher": "Anthropic",
+      "release_item_key": "fable-5-2-launch-2026-11-09",
+      "source_id": "AI-002",
+      "summary": "Release notes list Fable 5.2 and Mythos 5.2 with 1M-token context, 128k max output, always-on adaptive thinking, and a fast mode (speed \"fast\") for Fable 5.2. Both require 30-day retention unless authorized for ZDR.",
+      "title": "Claude Fable 5.2 and Mythos 5.2 launched"
+    },
+    {
+      "availability": "deprecated",
+      "canonical_url": "https://platform.claude.com/docs/en/release-notes/overview",
+      "constraints": [
+        "Relevant only if RFS code or agent profiles pin Opus 4.5; usage not checked."
+      ],
+      "evidence_type": "release_note",
+      "kind": "deprecation",
+      "published_date": "2026-11-23",
+      "publisher": "Anthropic",
+      "release_item_key": "opus-4-5-deprecation-2027-01-22",
+      "source_id": "AI-002",
+      "summary": "Release notes announce that claude-opus-4-5 and claude-opus-4-5-20251101 retire on the Claude API on 22 January 2027 and recommend migrating to Claude Opus 5.5.",
+      "title": "Claude Opus 4.5 retires on 22 January 2027"
+    },
+    {
+      "availability": "beta",
+      "canonical_url": "https://platform.claude.com/docs/en/release-notes/overview",
+      "constraints": [
+        "Beta; short expiry makes it unsuitable as durable chat history."
+      ],
+      "evidence_type": "release_note",
+      "kind": "product_release",
+      "published_date": "2026-11-02",
+      "publisher": "Anthropic",
+      "release_item_key": "message-threads-beta-2026-11-02",
+      "source_id": "AI-002",
+      "summary": "A beta lets the server keep conversation state so later requests send only new messages; threads expire 5 minutes after last request and are deleted within 1 hour. Requires the message-threads-2026-08-12 beta header.",
+      "title": "Message threads (server-held conversation state)"
+    },
+    {
+      "availability": "unclear",
+      "canonical_url": "https://www.anthropic.com/research/components-of-agent-memory",
+      "constraints": [
+        "Article body not read; method details and applicability to RFS unverified."
+      ],
+      "evidence_type": "engineering_article",
+      "kind": "technique",
+      "published_date": "2026-11-06",
+      "publisher": "Anthropic",
+      "release_item_key": "components-of-agent-memory-2026-11-06",
+      "source_id": "AI-002",
+      "summary": "Engineering listing says the article explains how Claude decides what to remember before knowing what comes next, and how \"dreaming\" helps organize memory and correct errors. Only the listing summary was read, not the article body.",
+      "title": "The components of agent memory"
+    }
+  ],
+  "opportunity_proposals": [],
+  "pipeline": {
+    "changed_records": 4,
+    "coverage": "partial",
+    "snapshot_id": "9a108d6007b9e566323ba2bb4957e7a39b8f37c40d8e9ce38469001ea5383f33"
+  },
+  "run_id": "weekly-20261129",
+  "schema_version": 1,
+  "source_results": [
+    {
+      "attempted_at": "2026-11-29T10:07:28Z",
+      "entry_url": "https://developers.openai.com/api/docs/changelog",
+      "error": "Fetch failed: host developers.openai.com did not resolve in the scheduled session (outside its allowed network domains). Page not read.",
+      "overflow": [],
+      "processed_through": null,
+      "source_id": "AI-001",
+      "status": "failed"
+    },
+    {
+      "attempted_at": "2026-11-29T10:07:28Z",
+      "entry_url": "https://developers.openai.com/cookbook",
+      "error": "Fetch failed: host developers.openai.com did not resolve in the scheduled session (outside its allowed network domains). Page not read.",
+      "overflow": [],
+      "processed_through": null,
+      "source_id": "AI-001",
+      "status": "failed"
+    },
+    {
+      "attempted_at": "2026-11-29T10:07:28Z",
+      "entry_url": "https://platform.claude.com/docs/en/release-notes/overview",
+      "error": "Entry page read through the 23 Nov 2026 entry back to 2 Nov 2026; the final ~54k characters of the page (older entries) were not read.",
+      "overflow": [],
+      "processed_through": null,
+      "source_id": "AI-002",
+      "status": "partial"
+    },
+    {
+      "attempted_at": "2026-11-29T10:07:28Z",
+      "entry_url": "https://www.anthropic.com/engineering",
+      "error": "Listing read (10 of 30 articles shown); linked articles were not opened.",
+      "overflow": [],
+      "processed_through": null,
+      "source_id": "AI-002",
+      "status": "partial"
+    },
+    {
+      "attempted_at": "2026-11-29T10:07:28Z",
+      "entry_url": "https://www.anthropic.com/research",
+      "error": "Listing read (10 most recent posts); linked posts were not opened.",
+      "overflow": [],
+      "processed_through": null,
+      "source_id": "AI-002",
+      "status": "partial"
+    },
+    {
+      "attempted_at": "2026-11-29T10:07:28Z",
+      "entry_url": "https://www.nory.ai/blog",
+      "error": "Fetch failed: host www.nory.ai did not resolve in the scheduled session (outside its allowed network domains). Page not read.",
+      "overflow": [],
+      "processed_through": null,
+      "source_id": "HOSP-001",
+      "status": "failed"
+    },
+    {
+      "attempted_at": "2026-11-29T10:07:28Z",
+      "entry_url": "https://www.nory.ai/agentic-ai",
+      "error": "Fetch failed: host www.nory.ai did not resolve in the scheduled session (outside its allowed network domains). Page not read.",
+      "overflow": [],
+      "processed_through": null,
+      "source_id": "HOSP-001",
+      "status": "failed"
+    },
+    {
+      "attempted_at": "2026-11-29T10:07:28Z",
+      "entry_url": "https://www.gotenzo.com/resources/",
+      "error": "Fetch failed: host www.gotenzo.com did not resolve in the scheduled session (outside its allowed network domains). Page not read.",
+      "overflow": [],
+      "processed_through": null,
+      "source_id": "HOSP-002",
+      "status": "failed"
+    },
+    {
+      "attempted_at": "2026-11-29T10:07:28Z",
+      "entry_url": "https://support.gotenzo.com/developers/",
+      "error": "Fetch failed: host support.gotenzo.com did not resolve in the scheduled session (outside its allowed network domains). Page not read.",
+      "overflow": [],
+      "processed_through": null,
+      "source_id": "HOSP-002",
+      "status": "failed"
+    },
+    {
+      "attempted_at": "2026-11-29T10:07:28Z",
+      "entry_url": "https://support.gotenzo.com/docs/forecasting-overview-what-it-is-and-how-it-works/",
+      "error": "Fetch failed: host support.gotenzo.com did not resolve in the scheduled session (outside its allowed network domains). Page not read.",
+      "overflow": [],
+      "processed_through": null,
+      "source_id": "HOSP-002",
+      "status": "failed"
+    },
+    {
+      "attempted_at": "2026-11-29T10:07:28Z",
+      "entry_url": "https://sevenrooms.com/press/",
+      "error": "Fetch failed: host sevenrooms.com did not resolve in the scheduled session (outside its allowed network domains). Page not read.",
+      "overflow": [],
+      "processed_through": null,
+      "source_id": "HOSP-003",
+      "status": "failed"
+    },
+    {
+      "attempted_at": "2026-11-29T10:07:28Z",
+      "entry_url": "https://sevenrooms.com/platform/artificial-intelligence/",
+      "error": "Fetch failed: host sevenrooms.com did not resolve in the scheduled session (outside its allowed network domains). Page not read.",
+      "overflow": [],
+      "processed_through": null,
+      "source_id": "HOSP-003",
+      "status": "failed"
+    },
+    {
+      "attempted_at": "2026-11-29T10:07:28Z",
+      "entry_url": "https://www.opentable.com/blog/newsroom/",
+      "error": "Fetch failed: host www.opentable.com did not resolve in the scheduled session (outside its allowed network domains). Page not read.",
+      "overflow": [],
+      "processed_through": null,
+      "source_id": "HOSP-004",
+      "status": "failed"
+    }
+  ],
+  "started_at": "2026-11-29T10:07:28Z",
+  "submission_issue_url": "https://github.com/vale2015/RFS/issues/26"
+}

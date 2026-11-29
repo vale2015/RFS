@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-12T10:39:57Z",
+  "generated_at": "2026-11-29T10:07:28Z",
   "observations": [
     {
       "availability": "unclear",
@@ -24,6 +24,70 @@
       "title": "SevenRooms Voice AI for reservations"
     },
     {
+      "availability": "available",
+      "canonical_url": "https://platform.claude.com/docs/en/release-notes/overview",
+      "constraints": [
+        "Mythos 5.2 is limited to organizations verified through Anthropic programs.",
+        "Pricing is higher than prior models; cost impact on RFS not assessed."
+      ],
+      "content_fingerprint": "30297e94042468ccee33e4ace470e96d955d16aab2b1a3ef152ee710e8f70828",
+      "evidence_type": "release_note",
+      "first_seen_at": "2026-11-29T10:07:28Z",
+      "kind": "product_release",
+      "last_checked_at": "2026-11-29T10:07:28Z",
+      "method_details": null,
+      "observation_id": "OBS-83711dd77b3b6f0a65f5",
+      "published_date": "2026-11-09",
+      "publisher": "Anthropic",
+      "release_item_key": "fable-5-2-launch-2026-11-09",
+      "revisions": [],
+      "source_id": "AI-002",
+      "summary": "Release notes list Fable 5.2 and Mythos 5.2 with 1M-token context, 128k max output, always-on adaptive thinking, and a fast mode (speed \"fast\") for Fable 5.2. Both require 30-day retention unless authorized for ZDR.",
+      "title": "Claude Fable 5.2 and Mythos 5.2 launched"
+    },
+    {
+      "availability": "beta",
+      "canonical_url": "https://platform.claude.com/docs/en/release-notes/overview",
+      "constraints": [
+        "Beta; short expiry makes it unsuitable as durable chat history."
+      ],
+      "content_fingerprint": "18898bf297e9ad647cf098594c543f1b4bb8f41928ed52b663355e35e525e8cd",
+      "evidence_type": "release_note",
+      "first_seen_at": "2026-11-29T10:07:28Z",
+      "kind": "product_release",
+      "last_checked_at": "2026-11-29T10:07:28Z",
+      "method_details": null,
+      "observation_id": "OBS-8d631280956c443cfec8",
+      "published_date": "2026-11-02",
+      "publisher": "Anthropic",
+      "release_item_key": "message-threads-beta-2026-11-02",
+      "revisions": [],
+      "source_id": "AI-002",
+      "summary": "A beta lets the server keep conversation state so later requests send only new messages; threads expire 5 minutes after last request and are deleted within 1 hour. Requires the message-threads-2026-08-12 beta header.",
+      "title": "Message threads (server-held conversation state)"
+    },
+    {
+      "availability": "deprecated",
+      "canonical_url": "https://platform.claude.com/docs/en/release-notes/overview",
+      "constraints": [
+        "Relevant only if RFS code or agent profiles pin Opus 4.5; usage not checked."
+      ],
+      "content_fingerprint": "836c937ab006664612e13efa81996cb477377986d639086b4dd330c0e47f281d",
+      "evidence_type": "release_note",
+      "first_seen_at": "2026-11-29T10:07:28Z",
+      "kind": "deprecation",
+      "last_checked_at": "2026-11-29T10:07:28Z",
+      "method_details": null,
+      "observation_id": "OBS-90782ace0a3cc412ae93",
+      "published_date": "2026-11-23",
+      "publisher": "Anthropic",
+      "release_item_key": "opus-4-5-deprecation-2027-01-22",
+      "revisions": [],
+      "source_id": "AI-002",
+      "summary": "Release notes announce that claude-opus-4-5 and claude-opus-4-5-20251101 retire on the Claude API on 22 January 2027 and recommend migrating to Claude Opus 5.5.",
+      "title": "Claude Opus 4.5 retires on 22 January 2027"
+    },
+    {
       "availability": "beta",
       "canonical_url": "https://support.gotenzo.com/developers/",
       "constraints": [
@@ -44,10 +108,31 @@
       "source_id": "HOSP-002",
       "summary": "Tenzo's developer portal says its MCP Server beta connects AI assistants to Tenzo restaurant data, and lists OAuth 2.0 PKCE, refresh tokens, and updated scopes separately. This is a vendor-documented capability, not a tested RFS integration.",
       "title": "Tenzo MCP Server beta"
+    },
+    {
+      "availability": "unclear",
+      "canonical_url": "https://www.anthropic.com/research/components-of-agent-memory",
+      "constraints": [
+        "Article body not read; method details and applicability to RFS unverified."
+      ],
+      "content_fingerprint": "0c14d090a3f66fcce39140a967942ff9bb440552c3b2257663bddc9436a435c3",
+      "evidence_type": "engineering_article",
+      "first_seen_at": "2026-11-29T10:07:28Z",
+      "kind": "technique",
+      "last_checked_at": "2026-11-29T10:07:28Z",
+      "method_details": null,
+      "observation_id": "OBS-c295eb923dcca6a01498",
+      "published_date": "2026-11-06",
+      "publisher": "Anthropic",
+      "release_item_key": "components-of-agent-memory-2026-11-06",
+      "revisions": [],
+      "source_id": "AI-002",
+      "summary": "Engineering listing says the article explains how Claude decides what to remember before knowing what comes next, and how \"dreaming\" helps organize memory and correct errors. Only the listing summary was read, not the article body.",
+      "title": "The components of agent memory"
     }
   ],
   "opportunities": [],
   "proposed_sources": [],
   "schema_version": 1,
-  "snapshot_id": "34c181b6fb882e0c98949deda9d1d8f8950a4e7c32b537c10191b90cdd01e47a"
+  "snapshot_id": "9a108d6007b9e566323ba2bb4957e7a39b8f37c40d8e9ce38469001ea5383f33"
 }
