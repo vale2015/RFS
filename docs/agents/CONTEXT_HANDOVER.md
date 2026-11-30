@@ -1,5 +1,9 @@
 # RFS current handover
 
+## 30 November - #64 first scheduled run checked
+
+- The 29 November scheduled research run fired and published `7ac9c44` through Issue #26 / Actions run 46250852496 (Issue #25 failed validation first; both Issues still open). Only 3 of 13 sources were read, all partially: six non-Anthropic hosts are outside the cloud environment `env_01CQpNPCRSEytAxLaqCgQoHX` network allowlist. PM to widen the allowlist and decide on closing #25/#26; then verify the 6 December run. Tracker #64 updated; still Partial. Docs-only, not yet committed. No app, Supabase or Vercel change.
+
 ## 27 November (night) - #73 done, artifacts untracked
 
 - PM named #73. Workflow `rfs73-untrack-artifacts` (STANDARD): 6,561 root node_modules and 38 .pyc paths untracked in `dc9e93c` (files kept on disk). Fresh export passed npm ci, frontend 35/101/14, lint 0 errors, build, tools 56/57 (1 known skip), backend 298 passed. Independent automation review passed; coordinator confirmed both Vercel production builds READY on `dc9e93c`. Tracker Done; Trello #73 created in DONE (no prior card). Root package.json dotenv/lucide-react are unused (not changed).
