@@ -11,6 +11,7 @@ from app.services.auth_rate_limit_service import (
 from app.services.account_activation_service import validate_account_token,complete_account_token,InvalidAccountToken
 from app.services.account_token_service import PURPOSE_ACTIVATION,PURPOSE_RESET
 from app.services.staff_validation_service import StaffValidationError
+from app.utils.request_validation import RequestValidationError,reject_unknown_fields,require_json_object,validate_string
 logger=logging.getLogger(__name__)
 
 
@@ -92,8 +93,11 @@ def get_current_user():
 def get_profile():return jsonify({"user":g.current_user}),200
 def patch_profile():
     try:
-        name=update_own_profile(g.current_user["id"],(request.get_json(silent=True) or {}).get("full_name"));g.current_user["full_name"]=name
+        body=reject_unknown_fields(require_json_object(request.get_json(silent=True)),("full_name",))
+        full_name=validate_string(body.get("full_name"),"full_name",120,min_length=2,required=True)
+        name=update_own_profile(g.current_user["id"],full_name);g.current_user["full_name"]=name
         return jsonify({"user":g.current_user}),200
+    except RequestValidationError as error:return jsonify({"error":{"code":"INVALID_PROFILE","message":"Full name must be between 2 and 120 characters." if "full_name" in error.fields else error.message}}),400
     except ValueError as error:return jsonify({"error":{"code":"INVALID_PROFILE","message":str(error)}}),400
     except Exception:logger.exception("Profile update failed.");return jsonify({"error":{"code":"PROFILE_UPDATE_FAILED","message":"Profile could not be updated."}}),500
 

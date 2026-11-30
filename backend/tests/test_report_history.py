@@ -60,8 +60,7 @@ def test_save_generates_trusted_snapshot_and_files(manager_client, monkeypatch):
 
     monkeypatch.setattr("app.controllers.report_history_controller.save_report", fake_save)
     response = manager_client.post(
-        "/api/reports/history", json={"selected_date": "2026-10-22", "days_ahead": 7,
-                                       "snapshot": {"forged": True}},
+        "/api/reports/history", json={"selected_date": "2026-10-22", "days_ahead": 7},
         headers={"Authorization": "Bearer valid"},
     )
     assert response.status_code == 201

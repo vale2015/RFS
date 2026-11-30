@@ -12,6 +12,9 @@ from app.services.report_service import (
     ReportDateUnavailable, ReportGenerationError, generate_management_report,
 )
 from app.services.report_validation_service import ReportValidationError, validate_report_parameters
+from app.utils.request_validation import (
+    RequestValidationError, reject_unknown_fields, require_json_object,
+)
 
 
 def _error(code, message, status):
@@ -22,8 +25,11 @@ def _error(code, message, status):
 
 def save_management_report_controller():
     body = request.get_json(silent=True)
-    if not isinstance(body, dict):
-        return _error("INVALID_REPORT_PARAMETERS", "A JSON request body is required.", 400)
+    try:
+        require_json_object(body, "A JSON request body is required.")
+        reject_unknown_fields(body, ("selected_date", "days_ahead"))
+    except RequestValidationError as error:
+        return _error("INVALID_REPORT_PARAMETERS", error.message, 400)
     try:
         params = validate_report_parameters(body.get("selected_date"), body.get("days_ahead"))
         report = generate_management_report(**params)
@@ -76,7 +82,12 @@ def get_management_report_controller(report_id):
 
 def create_report_download_link_controller(report_id):
     body = request.get_json(silent=True)
-    format_name = body.get("format") if isinstance(body, dict) else None
+    try:
+        require_json_object(body)
+        reject_unknown_fields(body, ("format",))
+    except RequestValidationError:
+        return _error("INVALID_REPORT_FORMAT", "Choose PDF or CSV.", 400)
+    format_name = body.get("format")
     if format_name not in ("pdf", "csv"):
         return _error("INVALID_REPORT_FORMAT", "Choose PDF or CSV.", 400)
     try:

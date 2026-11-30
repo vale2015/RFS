@@ -1,8 +1,9 @@
-from datetime import date
-import re
-
 from flask import current_app, jsonify, request
 from app.utils.error_responses import internal_error_response
+from app.utils.request_validation import (
+    RequestValidationError, parse_iso_date, query_integer, reject_unknown_fields,
+    require_json_object, validate_integer, validate_number,
+)
 from app.ml.pipelines.predict_pipeline import prediction_demand
 from app.services.demand_service import (
     get_all_demand_records,
@@ -13,6 +14,13 @@ from app.services.demand_service import (
     delete_demand_record,
     get_weekly_demand_summary,
 )
+
+DEMAND_FIELDS = (
+    "date", "same_day_covers", "walk_in_covers", "advance_covers", "avg_duration_min",
+)
+MAX_COVERS = 100000
+MAX_DURATION_MIN = 1440
+
 
 # Return all restaurant demand records from the database.
 def get_demand_features():
@@ -38,22 +46,19 @@ def latest_demand():
 # Validate the request body and insert a new demand record.
 def insert_demand():
     try:
-        data = request.get_json()
-
-        if not data:
-            return jsonify({"error": "Request body must be JSON"}), 400
-
-        required_fields = [
-            "date",
-            "same_day_covers",
-            "walk_in_covers",
-            "advance_covers",
-            "avg_duration_min"
-        ]
-
-        for field in required_fields:
-            if field not in data:
-                return jsonify({"error": f"Missing field: {field}"}), 400
+        try:
+            data = require_json_object(request.get_json(silent=True),
+                                       "Request body must be JSON")
+            reject_unknown_fields(data, DEMAND_FIELDS)
+            for field in DEMAND_FIELDS:
+                if field not in data:
+                    return jsonify({"error": f"Missing field: {field}"}), 400
+            data["date"] = parse_iso_date(data["date"], "date").isoformat()
+            for field in ("same_day_covers", "walk_in_covers", "advance_covers"):
+                data[field] = validate_integer(data[field], field, 0, MAX_COVERS)
+            validate_number(data["avg_duration_min"], "avg_duration_min", 0, MAX_DURATION_MIN)
+        except RequestValidationError as error:
+            return jsonify({"error": error.message}), 400
 
         result = insert_demand_record(data)
         return jsonify(result), 201
@@ -106,24 +111,25 @@ def weekly_demand():
 # Generate a short-term demand forecast using the trained machine learning model.
 def demand_forecast():
     try:
-        days_ahead = request.args.get("days_ahead", type=int)
-        if days_ahead is None:
-            days_ahead = request.args.get("days", default=7, type=int)
+        try:
+            days_ahead = query_integer(request.args, "days_ahead", minimum=-1000, maximum=1000)
+            if days_ahead is None:
+                days_ahead = query_integer(request.args, "days", default=7,
+                                           minimum=-1000, maximum=1000)
 
-        selected_date = request.args.get("selected_date")
-        if selected_date is None:
-            selected_date = request.args.get("date")
+            selected_date = request.args.get("selected_date")
+            if selected_date is None:
+                selected_date = request.args.get("date")
 
-        if days_ahead not in [7, 10]:
+            if days_ahead not in [7, 10]:
+                return jsonify({"error": "days_ahead must be 7 or 10"}), 400
+
+            if selected_date is not None:
+                parse_iso_date(selected_date, "date")
+        except RequestValidationError as error:
+            if "date" in error.fields:
+                return jsonify({"error": "date must be a valid ISO date"}), 400
             return jsonify({"error": "days_ahead must be 7 or 10"}), 400
-
-        if selected_date is not None:
-            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", selected_date):
-                return jsonify({"error": "date must be a valid ISO date"}), 400
-            try:
-                date.fromisoformat(selected_date)
-            except ValueError:
-                return jsonify({"error": "date must be a valid ISO date"}), 400
 
         forecast = prediction_demand(days_ahead=days_ahead, selected_date=selected_date)
         return jsonify(forecast), 200

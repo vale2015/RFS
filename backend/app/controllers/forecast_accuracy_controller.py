@@ -8,6 +8,9 @@ from app.services.forecast_accuracy_service import (
     record_actual,
 )
 from app.services.permission_service import MANAGE_BOOKINGS, has_permission
+from app.utils.request_validation import (
+    RequestValidationError, query_choice, reject_unknown_fields, require_json_object,
+)
 
 
 def _no_store(body, status=200):
@@ -22,12 +25,13 @@ def _can_record_actual():
 
 def accuracy_report():
     try:
-        days = request.args.get("days", "90")
-        if days not in ("30", "90", "180"):
-            raise AccuracyInputError("days must be 30, 90, or 180.")
-        dataset = request.args.get("dataset", "real")
-        if dataset not in ("real", "demo"):
-            raise AccuracyInputError("dataset must be real or demo.")
+        try:
+            days = query_choice(request.args, "days", ("30", "90", "180"), default="90")
+            dataset = query_choice(request.args, "dataset", ("real", "demo"), default="real")
+        except RequestValidationError as error:
+            raise AccuracyInputError(
+                "days must be 30, 90, or 180." if "days" in error.fields
+                else "dataset must be real or demo.") from error
         return _no_store(get_accuracy_report(int(days), dataset))
     except AccuracyInputError as error:
         return _no_store({"error": str(error)}, 400)
@@ -40,7 +44,12 @@ def create_actual():
     if not _can_record_actual():
         return _no_store({"error": "You cannot record actual covers."}, 403)
     body = request.get_json(silent=True)
-    if not isinstance(body, dict) or set(body) != {"service_date", "actual_covers"}:
+    try:
+        require_json_object(body)
+        reject_unknown_fields(body, ("service_date", "actual_covers"))
+        if set(body) != {"service_date", "actual_covers"}:
+            raise RequestValidationError("missing")
+    except RequestValidationError:
         return _no_store({"error": "service_date and actual_covers are required."}, 400)
     try:
         return _no_store(record_actual(body["service_date"], body["actual_covers"],
@@ -58,7 +67,12 @@ def update_actual(service_date):
     if not _can_record_actual():
         return _no_store({"error": "You cannot correct actual covers."}, 403)
     body = request.get_json(silent=True)
-    if not isinstance(body, dict) or set(body) != {"actual_covers", "reason"}:
+    try:
+        require_json_object(body)
+        reject_unknown_fields(body, ("actual_covers", "reason"))
+        if set(body) != {"actual_covers", "reason"}:
+            raise RequestValidationError("missing")
+    except RequestValidationError:
         return _no_store({"error": "actual_covers and reason are required."}, 400)
     try:
         return _no_store(correct_actual(service_date, body["actual_covers"], body["reason"],

@@ -17,6 +17,9 @@ from app.utils.event_impact import (
 )
 from app.utils.geo_utils import calculate_distance_km
 from app.utils.geo_utils import create_geopoint
+from app.utils.request_validation import (
+    RequestValidationError, parse_iso_date, validate_date_range,
+)
 from app.services.additional_events_service import (
     fetch_skiddle_events,
     fetch_sportsdb_events,
@@ -31,6 +34,7 @@ TICKETMASTER_EVENTS_URL = (
 )
 TICKETMASTER_TIMEOUT = (3, 8)
 EVENTS_CACHE_MAX_ENTRIES = 20
+MAX_EVENT_RANGE_DAYS = 31
 _events_cache = {}
 _events_cache_lock = RLock()
 
@@ -129,8 +133,8 @@ def load_events_configuration():
 
 def _parse_request_date(value):
     try:
-        return date.fromisoformat(value)
-    except (TypeError, ValueError) as error:
+        return parse_iso_date(value, "date")
+    except RequestValidationError as error:
         raise EventsRequestError("A valid event date range is required.") from error
 
 
@@ -173,8 +177,10 @@ def validate_event_date_range(
         start_date = _parse_request_date(start_date_value)
         end_date = _parse_request_date(end_date_value)
 
-    if start_date > end_date or (end_date - start_date).days + 1 > 31:
-        raise EventsRequestError("A valid event date range is required.")
+    try:
+        validate_date_range(start_date, end_date, MAX_EVENT_RANGE_DAYS)
+    except RequestValidationError as error:
+        raise EventsRequestError("A valid event date range is required.") from error
 
     requested_dates = [
         start_date + timedelta(days=offset)

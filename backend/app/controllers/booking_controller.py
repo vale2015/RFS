@@ -1,5 +1,8 @@
 from flask import current_app, request, jsonify
-from datetime import datetime
+from app.utils.request_validation import (
+    RequestValidationError, parse_iso_date, reject_unknown_fields,
+    require_json_object, validate_integer, validate_string,
+)
 from app.services.booking_service import (
     create_booking_and_sync_features,
     fetch_all_bookings_service,
@@ -10,38 +13,49 @@ from app.services.booking_service import (
 )
 
 
+# Fields the frontend sends for booking create and update.
+BOOKING_FIELDS = {
+    "booking_date", "booking_time", "party_size", "booking_type",
+    "customer_name", "notes",
+}
+MAX_PARTY_SIZE = 1000
+ALLOWED_BOOKING_TYPES = ["walk_in", "same_day", "advance"]
+
+
 # Checks whether the provided booking date falls on a Monday.
 # This is used because the restaurant is closed on Mondays.
+# Returns None when the date is not a valid YYYY-MM-DD value.
 def is_monday(date_string):
     try:
-        booking_date = datetime.strptime(str(date_string), "%Y-%m-%d")
-        return booking_date.weekday() == 0
-    except ValueError:
+        return parse_iso_date(date_string, "booking_date").weekday() == 0
+    except RequestValidationError:
         return None
 
 
-# Validates optional text fields before they are sent to the service layer.
-# This helps keep input clean and reduces the risk of unsafe content being stored.
+# Validates optional text fields with the shared string rules.
+# Returns an error message, or None when the value is acceptable.
 def validate_text_field(value, field_name, max_length):
-    if value is None:
-        return None
-
-    if not isinstance(value, str):
-        return f"{field_name} must be a string"
-
-    if len(value.strip()) > max_length:
-        return f"{field_name} must be at most {max_length} characters"
-
+    try:
+        validate_string(value, field_name, max_length)
+    except RequestValidationError as error:
+        return error.message
     return None
+
+
+def _validate_party_size(value):
+    return validate_integer(value, "party_size", 1, MAX_PARTY_SIZE,
+                            allow_numeric_string=True)
 
 
 # Handles the creation of a new booking.
 def add_booking():
     try:
-        data = request.get_json()
-
-        if not data:
-            return jsonify({"error": "Request body is required"}), 400
+        try:
+            data = require_json_object(request.get_json(silent=True),
+                                       "Request body is required")
+            reject_unknown_fields(data, BOOKING_FIELDS)
+        except RequestValidationError as error:
+            return jsonify({"error": error.message}), 400
 
         required_fields = ["booking_date", "booking_time", "party_size", "booking_type"]
 
@@ -62,28 +76,17 @@ def add_booking():
             }), 400
 
         try:
-            data["party_size"] = int(data["party_size"])
-        except (ValueError, TypeError):
-            return jsonify({"error": "party_size must be a valid number"}), 400
-
-        if data["party_size"] <= 0:
-            return jsonify({"error": "party_size must be greater than 0"}), 400
-
-        data["booking_type"] = str(data["booking_type"]).strip().lower()
-
-        allowed_types = ["walk_in", "same_day", "advance"]
-        if data["booking_type"] not in allowed_types:
-            return jsonify({
-                "error": "Invalid booking_type. Use walk_in, same_day, or advance."
-            }), 400
-
-        name_error = validate_text_field(data.get("customer_name"), "customer_name", 100)
-        if name_error:
-            return jsonify({"error": name_error}), 400
-
-        notes_error = validate_text_field(data.get("notes"), "notes", 500)
-        if notes_error:
-            return jsonify({"error": notes_error}), 400
+            data["party_size"] = _validate_party_size(data["party_size"])
+            validate_string(data["booking_time"], "booking_time", 10, required=True)
+            if not isinstance(data["booking_type"], str):
+                raise RequestValidationError("Invalid booking_type. Use walk_in, same_day, or advance.")
+            data["booking_type"] = data["booking_type"].strip().lower()
+            if data["booking_type"] not in ALLOWED_BOOKING_TYPES:
+                raise RequestValidationError("Invalid booking_type. Use walk_in, same_day, or advance.")
+            validate_string(data.get("customer_name"), "customer_name", 100)
+            validate_string(data.get("notes"), "notes", 500)
+        except RequestValidationError as error:
+            return jsonify({"error": error.message}), 400
 
         booking = create_booking_and_sync_features(data)
 
@@ -138,44 +141,28 @@ def get_booking_by_id(booking_id):
 # Handles updates to an existing booking.
 def update_booking(booking_id):
     try:
-        # Read JSON data from the request body.
-        data = request.get_json()
-
-        # Stop the request if no JSON body was sent.
-        if not data:
-            return jsonify({"error": "Request body is required"}), 400
+        # Read and validate the JSON body with the shared rules.
+        try:
+            data = require_json_object(request.get_json(silent=True),
+                                       "Request body is required")
+            reject_unknown_fields(data, BOOKING_FIELDS)
+            if "party_size" in data:
+                data["party_size"] = _validate_party_size(data["party_size"])
+            if "booking_type" in data and data["booking_type"] not in ALLOWED_BOOKING_TYPES:
+                raise RequestValidationError("Invalid booking_type")
+            if "booking_time" in data:
+                validate_string(data["booking_time"], "booking_time", 10, required=True)
+            validate_string(data.get("customer_name"), "customer_name", 100)
+            validate_string(data.get("notes"), "notes", 500)
+            if "booking_date" in data and is_monday(data["booking_date"]) is None:
+                raise RequestValidationError("Invalid booking_date format. Use YYYY-MM-DD.")
+        except RequestValidationError as error:
+            return jsonify({"error": error.message}), 400
 
         # Check whether the booking exists before trying to update it.
         existing_booking = fetch_booking_by_id_service(booking_id)
         if not existing_booking:
             return jsonify({"error": "Booking not found"}), 404
-
-        # Validate party_size if it is included in the update.
-        if "party_size" in data:
-            try:
-                data["party_size"] = int(data["party_size"])
-            except (ValueError, TypeError):
-                return jsonify({"error": "party_size must be a valid number"}), 400
-
-            if data["party_size"] <= 0:
-                return jsonify({"error": "party_size must be greater than 0"}), 400
-
-        # Validate booking_type if it is included in the update.
-        if "booking_type" in data:
-            allowed_types = ["walk_in", "same_day", "advance"]
-            if data["booking_type"] not in allowed_types:
-                return jsonify({"error": "Invalid booking_type"}), 400
-
-        # Validate optional text fields if they are included in the update.
-        if "customer_name" in data:
-            name_error = validate_text_field(data.get("customer_name"), "customer_name", 100)
-            if name_error:
-                return jsonify({"error": name_error}), 400
-
-        if "notes" in data:
-            notes_error = validate_text_field(data.get("notes"), "notes", 500)
-            if notes_error:
-                return jsonify({"error": notes_error}), 400
 
         # Use the new booking date if provided;
         # otherwise keep the existing booking date.

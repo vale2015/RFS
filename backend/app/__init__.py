@@ -2,6 +2,7 @@ import os
 
 from flask import Flask, request, g, jsonify
 from flask_cors import CORS
+from werkzeug.exceptions import RequestEntityTooLarge
 
 from app.api.auth_route import auth_bp
 from app.api.booking_route import booking_bp
@@ -16,6 +17,7 @@ from app.api.report_route import reports_bp
 from app.api.staff_route import staff_bp
 from app.api.notification_route import notification_bp
 from app.middleware.auth_middleware import require_authenticated_request
+from app.utils.request_validation import MAX_REQUEST_BODY_BYTES, request_too_large_response
 from app.services.permission_service import has_permission,VIEW_DASHBOARD,MANAGE_BOOKINGS,VIEW_FORECASTS,VIEW_REPORTS,MANAGE_STAFFING_RULES,MANAGE_STAFF_ACCOUNTS
 
 
@@ -69,6 +71,13 @@ def create_app():
     # Create the main Flask application.
     app = Flask(__name__)
 
+    # Reject oversized request bodies before they are parsed (#8).
+    app.config["MAX_CONTENT_LENGTH"] = MAX_REQUEST_BODY_BYTES
+
+    @app.errorhandler(413)
+    def request_too_large(_error):
+        return jsonify(request_too_large_response()), 413
+
     frontend_url = os.environ.get(
         "FRONTEND_URL",
         "http://localhost:3000",
@@ -103,6 +112,23 @@ def create_app():
             "Authorization",
         ],
     )
+
+    # Controllers wrap body parsing in broad exception handlers, so enforce the
+    # limit up front: declared sizes are checked here and undeclared (chunked)
+    # bodies are read once, with Werkzeug enforcing MAX_CONTENT_LENGTH.
+    @app.before_request
+    def enforce_request_body_limit():
+        if request.method in ("GET", "HEAD", "OPTIONS"):
+            return None
+        if request.content_length is not None:
+            if request.content_length > MAX_REQUEST_BODY_BYTES:
+                return jsonify(request_too_large_response()), 413
+            return None
+        try:
+            request.get_data(cache=True)
+        except RequestEntityTooLarge:
+            return jsonify(request_too_large_response()), 413
+        return None
 
     # Authenticate requests for protected blueprints.
     @app.before_request

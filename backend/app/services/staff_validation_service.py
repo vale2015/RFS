@@ -1,6 +1,7 @@
 """Validation shared by staff controllers and account services."""
 import re
 from app.services.permission_service import normalize_role,normalize_status,ROLE_STAFF
+MAX_EMAIL_LENGTH=254
 EMAIL_RE=re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 class StaffValidationError(ValueError):
     def __init__(self,fields): super().__init__("Invalid staff account fields.");self.fields=fields
@@ -10,7 +11,7 @@ def validate_invitation(data):
     except ValueError as error: fields["application_role"]=str(error);role=None
     staff_role_id=data.get("staff_role_id")
     if len(name)<2 or len(name)>120:fields["full_name"]="Must be between 2 and 120 characters."
-    if not EMAIL_RE.fullmatch(email):fields["email"]="Enter a valid email address."
+    if len(email)>MAX_EMAIL_LENGTH or not EMAIL_RE.fullmatch(email):fields["email"]="Enter a valid email address."
     if role==ROLE_STAFF and not staff_role_id:fields["staff_role_id"]="An operational role is required for staff."
     try: staff_role_id=int(staff_role_id) if staff_role_id not in (None,"") else None
     except (TypeError,ValueError):fields["staff_role_id"]="Must be a valid role identifier."

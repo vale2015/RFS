@@ -1,7 +1,6 @@
-from datetime import date
-
 from flask import current_app, jsonify, request
 from app.utils.error_responses import internal_error_response
+from app.utils.request_validation import RequestValidationError, parse_iso_date
 from app.services.staff_cost_service import (
     ForecastRunError,
     generate_staff_cost_forecast,
@@ -21,8 +20,8 @@ def create_staff_cost_forecast():
         selected_date = request.args.get("selected_date", default=None, type=str)
         if selected_date:
             try:
-                date.fromisoformat(selected_date)
-            except ValueError:
+                parse_iso_date(selected_date, "selected_date")
+            except RequestValidationError:
                 return jsonify({"error": "selected_date must be an ISO date"}), 400
 
         # Call the service layer to calculate and store the staff-cost forecast.
