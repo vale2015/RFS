@@ -646,7 +646,7 @@ def test_delete_sends_prefixes_and_skips_empty_lists():
 
 # ---- body limits: upload exemption and #8 regressions ------------------
 
-UPLOAD_PATH = "/api/staff/documents/upload-test"
+UPLOAD_PATH = "/api/staff/7/documents"
 
 
 @pytest.fixture
@@ -657,7 +657,7 @@ def upload_app(monkeypatch):
                         lambda token: {"user": users[token]})
     app = create_app()
 
-    def upload_view():
+    def upload_view(user_id):
         from flask import request
         stored = request.files["file"].read()
         return {"size": len(stored)}, 201
@@ -666,7 +666,8 @@ def upload_app(monkeypatch):
         from flask import request
         return {"size": len(request.files["file"].read())}, 201
 
-    app.add_url_rule(UPLOAD_PATH, endpoint="staff.upload_staff_document", view_func=upload_view, methods=["POST", "PUT"])
+    # P3 registered the real route; swap its view for a size-reporting stub.
+    app.view_functions["staff.upload_staff_document"] = upload_view
     app.add_url_rule("/api/staff/other-upload", endpoint="staff.other_upload", view_func=other_upload_view,
                      methods=["POST"])
     return app

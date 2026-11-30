@@ -1,7 +1,8 @@
 from flask import Blueprint
 from app.controllers.staff_controller import list_controller,roles_controller,detail_controller,register_controller,update_controller,status_controller,reset_controller
+from app.controllers.staff_profile_controller import complete_profile_controller,sensitive_view_controller,documents_controller,document_url_controller,upload_controller
 from app.middleware.authorization_middleware import require_permission
-from app.services.permission_service import MANAGE_STAFF_ACCOUNTS
+from app.services.permission_service import MANAGE_STAFF_ACCOUNTS,MANAGE_STAFF_DOCUMENTS,VIEW_STAFF_SENSITIVE_DATA
 from app.controllers.staff_chat_controller import lookup_controller,current_controller,create_controller,detail_controller as chat_detail_controller,patch_controller,review_controller,confirm_controller,cancel_controller,model_budget_controller
 staff_bp=Blueprint("staff",__name__)
 @staff_bp.get("/")
@@ -25,6 +26,22 @@ def update(user_id):return update_controller(user_id)
 @staff_bp.patch("/<int:user_id>/status")
 @require_permission(MANAGE_STAFF_ACCOUNTS)
 def status(user_id):return status_controller(user_id)
+@staff_bp.post("/<int:user_id>/complete-profile")
+@require_permission(MANAGE_STAFF_ACCOUNTS)
+def complete_profile(user_id):return complete_profile_controller(user_id)
+@staff_bp.post("/<int:user_id>/sensitive-view")
+@require_permission(VIEW_STAFF_SENSITIVE_DATA)
+def sensitive_view(user_id):return sensitive_view_controller(user_id)
+@staff_bp.get("/<int:user_id>/documents")
+@require_permission(MANAGE_STAFF_DOCUMENTS)
+def staff_documents(user_id):return documents_controller(user_id)
+# The view name is allowlisted in request_validation.DOCUMENT_UPLOAD_ENDPOINTS for the 4 MB upload limit.
+@staff_bp.post("/<int:user_id>/documents")
+@require_permission(MANAGE_STAFF_DOCUMENTS)
+def upload_staff_document(user_id):return upload_controller(user_id)
+@staff_bp.post("/<int:user_id>/documents/<uuid:document_id>/signed-url")
+@require_permission(MANAGE_STAFF_DOCUMENTS)
+def staff_document_url(user_id,document_id):return document_url_controller(user_id,document_id)
 @staff_bp.get("/chat-lookup")
 @require_permission(MANAGE_STAFF_ACCOUNTS)
 def chat_lookup():return lookup_controller()

@@ -62,8 +62,9 @@ class FakeDB:
             }])
         if "FROM public.staff_roles" in statement:
             return FakeResult([{
-                "role_name": "Chef", "department": "Kitchen",
-                "hourly_rate": 12, "standard_shift_hours": 8,
+                "role_name": "Mains/Pass", "department": "Kitchen",
+                "hourly_rate": 16, "standard_shift_hours": 8,
+                "costing_key": "kitchen_staff", "pay_type": "hourly", "annual_salary": None,
             }])
         if "INSERT INTO public.forecast_runs" in statement:
             return FakeResult(scalar=41)
@@ -99,6 +100,9 @@ def test_complete_run_is_inserted_before_activation_without_deletes(monkeypatch)
     result = service.generate_staff_cost_forecast()
     statements = db.statements
     assert result["run_id"] == 41
+    # #81: costed through costing_key (the row was renamed) at the PM rate 16.00 x 8 hours.
+    assert {row["estimated_cost"] for row in result["results"]} == {128.0}
+    assert {row["role_name"] for row in result["results"]} == {"Mains/Pass"}
     assert len([sql for sql in statements if "INSERT INTO public.forecast_run_days" in sql]) == 7
     assert len([sql for sql in statements if "INSERT INTO public.staff_cost_forecast" in sql]) == 7
     assert statements.index(next(sql for sql in statements if "INSERT INTO public.forecast_runs" in sql)) < statements.index(next(sql for sql in statements if "INSERT INTO public.active_forecast_run" in sql))
