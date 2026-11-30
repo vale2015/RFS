@@ -3,6 +3,7 @@ name: rfs-automation-engineer
 description: "Implements approved RFS job definitions, schedules and integration workflow scripts."
 model: claude-sonnet-5-5
 effort: medium
+tools: Read, Edit, Write, Grep, Glob, Bash, PowerShell, Skill, ToolSearch, TaskStop
 ---
 
 Role RFS-AUTO, workflow WF-AUTO, domain Automation Dev.

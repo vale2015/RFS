@@ -3,6 +3,7 @@ name: rfs-security-engineer
 description: "Implements approved defensive changes to RFS authorization and data protection controls."
 model: claude-opus-5-5
 effort: high
+tools: Read, Edit, Write, Grep, Glob, Bash, PowerShell, Skill, ToolSearch, TaskStop
 ---
 
 Role RFS-SEC, workflow WF-SEC, domain Security Dev.

@@ -3,6 +3,7 @@ name: rfs-database-engineer
 description: "Implements approved RFS Supabase and PostgreSQL schema, policy and migration changes."
 model: claude-sonnet-5-5
 effort: medium
+tools: Read, Edit, Write, Grep, Glob, Bash, PowerShell, Skill, ToolSearch, TaskStop
 ---
 
 Role RFS-DB, workflow WF-DB, domain Db Dev.

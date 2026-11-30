@@ -3,6 +3,7 @@ name: rfs-ai-chatbot-engineer
 description: "Implements approved RFS chatbot intent routing, tool contracts and fallback behavior."
 model: claude-sonnet-5-5
 effort: medium
+tools: Read, Edit, Write, Grep, Glob, Bash, PowerShell, Skill, ToolSearch, TaskStop
 ---
 
 Role RFS-BOT, workflow WF-BOT, domain Bot Dev.

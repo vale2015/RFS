@@ -3,6 +3,7 @@ name: rfs-frontend-engineer
 description: "Implements approved Next.js interface changes and verifies frontend behavior."
 model: claude-sonnet-5-5
 effort: medium
+tools: Read, Edit, Write, Grep, Glob, Bash, PowerShell, Skill, ToolSearch, TaskStop
 ---
 
 Role RFS-FE, workflow WF-FE, domain Front end Dev.

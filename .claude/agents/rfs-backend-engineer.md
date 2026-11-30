@@ -3,6 +3,7 @@ name: rfs-backend-engineer
 description: "Implements approved Flask services, API contracts and server-side business rules."
 model: claude-sonnet-5-5
 effort: medium
+tools: Read, Edit, Write, Grep, Glob, Bash, PowerShell, Skill, ToolSearch, TaskStop
 ---
 
 Role RFS-BE, workflow WF-BE, domain Backend Dev.
