@@ -14,6 +14,15 @@ from datetime import date, timedelta
 # (262144 bytes) so REPORT_TOO_LARGE still comes from the report service.
 MAX_REQUEST_BODY_BYTES = 1024 * 1024
 
+# #81: the staff document upload route alone may receive one file of up to
+# 4 MB plus multipart overhead. The total stays under the ~4.5 MB Vercel
+# function body cap. Every other route keeps MAX_REQUEST_BODY_BYTES.
+MAX_DOCUMENT_FILE_BYTES = 4 * 1024 * 1024
+MAX_DOCUMENT_UPLOAD_BODY_BYTES = MAX_DOCUMENT_FILE_BYTES + 64 * 1024
+# Flask endpoint names (blueprint.view) allowed the upload limit. P3 must
+# name its upload view exactly this; adding entries needs security review.
+DOCUMENT_UPLOAD_ENDPOINTS = frozenset({"staff.upload_staff_document"})
+
 # Plausible calendar window for any date accepted from a client.
 MIN_REQUEST_DATE = date(2000, 1, 1)
 MAX_REQUEST_DATE = date(2100, 12, 31)
@@ -36,7 +45,26 @@ def request_too_large_response():
                       "message": "The request body is too large."}}
 
 
-def require_json_object(body, message="A JSON object request body is required."):
+def is_document_upload_request(method, endpoint, mimetype):
+    """True only for a multipart POST to an allowlisted document upload view."""
+    return (method == "POST" and endpoint in DOCUMENT_UPLOAD_ENDPOINTS
+            and mimetype == "multipart/form-data")
+
+
+def body_limit_for_request(method, endpoint, mimetype):
+    """The request body limit in bytes for this method, endpoint and type."""
+    if is_document_upload_request(method, endpoint, mimetype):
+        return MAX_DOCUMENT_UPLOAD_BODY_BYTES
+    return MAX_REQUEST_BODY_BYTES
+
+
+def length_required_response():
+    """Safe JSON body when an upload arrives without a Content-Length."""
+    return {"error": {"code": "LENGTH_REQUIRED",
+                      "message": "Uploads must declare their size."}}
+
+
+def require_json_object(body,message="A JSON object request body is required."):
     """Return ``body`` when it is a non-empty JSON object, else raise."""
     if not isinstance(body, dict) or not body:
         raise RequestValidationError(message)

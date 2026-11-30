@@ -57,9 +57,9 @@ Every column except the optional address line is NOT NULL, so a new profile is a
 - **Table columns:** `id uuid`; `user_id` (null while a chat draft is pending); `chat_action_id`; `doc_type` (`passport`, `right_to_work`, `tax_number`, `employment_contract`, `cv`); `state` (`pending`, `stored`, `superseded`, `deleted`); `storage_key` (`documents/<uuid>`, with no name or personal data); `content_type`; `size_bytes`; `sha256`; `original_filename` (sanitised, up to 120 characters, treated as sensitive); `uploaded_by`; `uploaded_at`; `retention_until`; `deleted_at`.
 - **Index:** a unique partial index on (`user_id`, `doc_type`) where `state='stored'`. Replacing a document supersedes the old one and never overwrites it.
 - **Bucket:** a private Supabase Storage bucket `staff-documents` (`public=false`, `file_size_limit` 4 MB, MIME types `application/pdf`, `image/jpeg` and `image/png`). It has **no** `storage.objects` policies, so only the backend's server-side service credential can reach it. The browser never holds a storage credential.
-- **Upload:** one file per request through the existing Next proxy to a Flask route with its own 4 MB limit. That route is exempt from the 1 MB global hook through a narrow allowlist. Before storing a file, the backend checks the declared type, magic bytes and size, and computes SHA-256. It never parses, converts or previews the content. Validating before anything is stored is preferred to direct signed uploads (a signed-upload variant is the fallback if larger files are needed).
+- **Upload:** one file per request through the existing Next proxy to a Flask route with its own 4 MB limit. That route is exempt from the 1 MB global hook through a narrow allowlist. Before storing a file, the backend checks the declared type, magic bytes and size, and computes SHA-256. It never renders, converts or previews the content; the only decoding is a bounded inflate of PDF object streams so they can be scanned. Validating before anything is stored is preferred to direct signed uploads (a signed-upload variant is the fallback if larger files are needed).
 - **Download:** Management only. The backend issues a signed URL that expires after 60 seconds, with `download=` so the file is saved and never shown inline, and audits each issue. Lists show type, date and size, never a URL.
-- **Not antivirus-scanned:** no malware scanner is available. The type allowlist, magic-byte check, attachment-only download and no server-side parsing reduce the risk, which remains accepted until a scanner is added.
+- **Not antivirus-scanned:** no malware scanner is available. The type allowlist, magic-byte check, attachment-only download and no server-side rendering reduce the risk. This residual risk is **open for PM review** (section 2.8); the PM has not accepted it.
 - **Fallback if the PM rejects the bucket or service key:** a `bytea` table in Postgres. It is transactional and can be replayed locally, but it grows the database (15 seed staff × 5 documents × up to 4 MB).
 
 ### 2.4 Retention proposal (for PM approval; not legal advice)
@@ -90,6 +90,46 @@ Deactivating an account sets `employment_end_date` and `retention_until`. A sche
 - **Confirm:** creates the user, profile and document links in one transaction. A replay returns the stored, masked receipt.
 - **Clean-up:** cancel or expiry deletes the pending objects through a compensating step, and the verify script reports orphans.
 - **Edit:** the same structure, with masked before/after values. Replacing a document supersedes the old one.
+
+### 2.7 P5 chat sensitive-input guard specification (written by P2, implemented by P5)
+
+**Purpose.** Stop personal values typed into free chat text from reaching the AI model, the staff search echo, logs or the chat transcript. Values belong in the structured staff fields only.
+
+**Where.** In `frontend/src/app/api/chatbot/route.js` `POST`, immediately after the body and `context` are validated and **before** `classifyChatbotMessage`, `taskSignals`, `classifyWithCloudflare`, `chatbotReadTarget` or any backend call. A blocked message never reaches any of them.
+
+**When active.** Always for the passport and National Insurance patterns. The date-of-birth and postcode patterns apply only while a staff registration or edit draft is active. The client signals this with a `context.staff_draft: true` flag, which `validChatbotContext` must accept as a strict boolean. The flag is advisory: the guard protects against accidental disclosure, not a hostile manager, and every value is still validated by the backend.
+
+**Detection** (case-insensitive, on the NFKC-normalised message with zero-width characters removed):
+- **Passport:** a token of 6–20 letters and digits that contains at least 5 digits, or `TEST\d{4,}` (the seed format), and is either near the words passport, document number or ID, or is the whole message.
+- **Date of birth:** `dd/mm/yyyy`, `dd-mm-yyyy`, `dd.mm.yyyy`, `yyyy-mm-dd` or `d Month yyyy`, with a year at least 14 years before today. Future and current-year booking dates never match, so booking requests in the same chat still work.
+- **UK postcode:** `^[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$` as a separate token.
+- **National Insurance number:** `[A-CEGHJ-PR-TW-Z]{2}\s?\d{2}\s?\d{2}\s?\d{2}\s?[A-D]`.
+- The patterns may live in a shared `frontend/src/lib/sensitive-input.js` with unit tests.
+
+**Response.** HTTP 200 with `{ text: "For privacy, enter personal details in the secure staff fields below, not in the chat message.", category: "sensitive_input_blocked", workspace: "staff" }`. The reply never echoes the message or the matched value. Nothing is logged except the category, with no pattern name or value. The frontend must not store the blocked message in the conversation history it sends back as `context`, and it should clear the input.
+
+**Tests (P5).** Route tests showing that `classifyWithCloudflare`, `backendRequest` and `console.*` are never called and the reply omits the value for each pattern. Negative cases: `book a table for 4 on 2026-12-05`, `find staff Sam`, `report for 01/11/2026` and `rota for next week` still route normally. One case with the draft flag off for the date and postcode patterns. Unicode and zero-width evasion cases.
+
+**Residual risk (open for PM review; not accepted).** Pattern matching is imperfect: free-form addresses, spelled-out dates and unusual passport formats can pass. The UI copy, the structured fields and the rule that the model never receives staff fields remain the main controls.
+
+### 2.8 P2 delivered controls (30 November 2026, local evidence only)
+
+- **Permissions:** `view_staff_sensitive_data` and `manage_staff_documents` are held by the `manager` access level only; they are mirrored in `frontend/src/lib/permissions.js`. `permission_service.JOB_ROLE_CATALOGUE` lists the 15 roles. `access_level_for_job_role` derives access from a job role and fails closed on an unknown or inconsistent row, for example a Kitchen row marked `manager`. `authorize_role_assignment` implements Q2: any Management user can assign any role, including Owner, and non-Management users can assign none. It keeps the last-active-manager guard, comparing the target's access level and status without regard to case and failing closed on an unknown access level, status or manager count. The existing `staff_service` guards are unchanged.
+- **Storage client:** `services/document_storage_service.py` reads `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`, requires HTTPS (plain HTTP only for localhost), never follows redirects, issues 60-second signed URLs with `download=`, validates the returned URL, and raises errors with fixed messages and no exception context. Keys must match `documents/<uuid>`. It is tested with an injected fake session only.
+- **File validation:** `utils/file_validation.py` enforces the type allowlist, extension, magic bytes, markup, ZIP and PDF active-content checks, a 4 MB limit and filename rules. It rejects path, encoding, control, bidirectional-text and reserved-name tricks.
+  - **PDF:** rejects JavaScript, launch, submit/import, remote go-to, rich media and XFA names, and file attachments (`/EmbeddedFile(s)`, `/FileAttachment` or an `/EF` entry), including `#xx`-escaped names. A light lexer separates object text from stream data, skipping strings and comments, so the short `/JS` and `/EF` keys are matched only in object text. Every object stream (`/ObjStm`, or a stream dictionary with `/First`) is inflated and scanned within a 16 MB total budget; a file that exceeds the budget, uses any filter other than a single FlateDecode, uses decode parameters or external data, has corrupt compressed data, a missing `endstream`, or an object stream the lexer cannot attribute, is rejected.
+  - **JPEG:** the marker segments are walked by their length fields, skipping entropy-coded scan data, and the first real end-of-image marker must end the file (zero padding aside). Data appended after the image is rejected even if it ends with its own end marker.
+  - **PNG:** IHDR must be first and IEND last; data after IEND is rejected.
+- **Open residual risks for PM review (none accepted by the PM):**
+  - No malware scanner (section 2.3).
+  - The PDF lexer is not a full parser. A reader that interprets malformed syntax differently from it could see objects it did not scan; known desynchronisation signs fail closed.
+  - Payloads inside JPEG comment or APPn segments, PNG ancillary chunks, PDF strings or ordinary (non-object) streams are not rejected unless they match the markup, ZIP or active-content checks. Downloads are attachment-only and nothing is rendered server-side.
+  - Allowed PDF features include hyperlinks (`/URI`), additional actions (`/AA`) that do not run JavaScript or launch files, and open actions that only set the view.
+  - Camera JPEGs that append extra data after the image (for example an MPF preview or a motion-photo video) are rejected. Staff can re-save or export the photo first.
+  - Validation time grows linearly with file size. The lexer checks the gap between a dictionary and a `stream` keyword at most once, so repeated `stream` keywords cannot force a rescan. In local measurements on 4 MB crafted PDFs, the slowest case took about 1.0 second of CPU (repeated empty strings). Repeated `stream` keywords, with the dictionary closed or still open, took about 0.2 seconds. Before this fix, they took minutes. A regression test requires each crafted 4 MB file to finish in under 5 seconds. The upload route is Management-only.
+  - The P5 chat guard pattern matching (section 2.7).
+- **Masking and audit:** `utils/sensitive_data.py` provides `mask_passport` (`****` plus the last 3 characters) and `mask_profile`, which matches field names without regard to case or `-`/`_`, so `Authorization` is dropped like `authorization`. `services/staff_audit_events.py` validates metadata for the seven events, which may contain only field names, UUIDs and enumerations.
+- **Upload limit:** `request_validation.DOCUMENT_UPLOAD_ENDPOINTS = {"staff.upload_staff_document"}`. A multipart POST to that endpoint may be up to 4 MB plus 64 KB and must declare `Content-Length` (otherwise 411). Every other route, method and content type keeps the 1 MB limit. **P3 must name its upload view `upload_staff_document` on `staff_bp`.**
 
 ## 3. Packages (sequential; one owner and a separate reviewer each)
 
@@ -206,7 +246,7 @@ Record Git, Supabase, Vercel and PM-acceptance states separately in the tracker.
 - **Personal data reaching the model or logs:** structured fields, the route guard and redaction tests.
 - **Costing regression from role renames:** expand/contract with `costing_key` and a before/after regression test.
 - **Privilege escalation through Management-granted roles:** Q2 and the last-manager guard.
-- **Unscanned uploads:** strict validation and attachment-only download.
+- **Unscanned uploads:** strict validation and attachment-only download; the remaining residual risks are open for PM review (section 2.8).
 - **#3 blocks local Storage replay:** bucket SQL is verified at live apply.
 - **Retention without a purge job:** a verify query until a follow-up item is delivered.
 

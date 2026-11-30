@@ -17,7 +17,12 @@ from app.api.report_route import reports_bp
 from app.api.staff_route import staff_bp
 from app.api.notification_route import notification_bp
 from app.middleware.auth_middleware import require_authenticated_request
-from app.utils.request_validation import MAX_REQUEST_BODY_BYTES, request_too_large_response
+from app.utils.request_validation import (
+    MAX_REQUEST_BODY_BYTES,
+    body_limit_for_request,
+    length_required_response,
+    request_too_large_response,
+)
 from app.services.permission_service import has_permission,VIEW_DASHBOARD,MANAGE_BOOKINGS,VIEW_FORECASTS,VIEW_REPORTS,MANAGE_STAFFING_RULES,MANAGE_STAFF_ACCOUNTS
 
 
@@ -120,8 +125,16 @@ def create_app():
     def enforce_request_body_limit():
         if request.method in ("GET", "HEAD", "OPTIONS"):
             return None
+        # #81: only the allowlisted document upload view gets a larger,
+        # still bounded limit, and it must declare its size up front so an
+        # unauthenticated caller cannot stream a large body before auth runs.
+        limit = body_limit_for_request(request.method, request.endpoint, request.mimetype)
+        if limit != MAX_REQUEST_BODY_BYTES:
+            if request.content_length is None:
+                return jsonify(length_required_response()), 411
+            request.max_content_length = limit
         if request.content_length is not None:
-            if request.content_length > MAX_REQUEST_BODY_BYTES:
+            if request.content_length > limit:
                 return jsonify(request_too_large_response()), 413
             return None
         try:

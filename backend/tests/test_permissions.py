@@ -12,7 +12,7 @@ def test_manage_demand_is_manager_only():
     assert not has_permission({"role":ROLE_SUPERVISOR},MANAGE_DEMAND)
     assert not has_permission({"role":ROLE_STAFF},MANAGE_DEMAND)
     assert MANAGE_DEMAND in permissions_for_role(ROLE_MANAGER)
-    assert permissions_for_role(ROLE_MANAGER)==sorted([VIEW_DASHBOARD,MANAGE_BOOKINGS,VIEW_FORECASTS,VIEW_REPORTS,MANAGE_STAFFING_RULES,MANAGE_STAFF_ACCOUNTS,VIEW_OWN_PROFILE,MANAGE_DEMAND])
+    assert permissions_for_role(ROLE_MANAGER)==sorted([VIEW_DASHBOARD,MANAGE_BOOKINGS,VIEW_FORECASTS,VIEW_REPORTS,MANAGE_STAFFING_RULES,MANAGE_STAFF_ACCOUNTS,VIEW_OWN_PROFILE,MANAGE_DEMAND,VIEW_STAFF_SENSITIVE_DATA,MANAGE_STAFF_DOCUMENTS])
     assert permissions_for_role(ROLE_SUPERVISOR)==sorted([VIEW_DASHBOARD,MANAGE_BOOKINGS,VIEW_FORECASTS,VIEW_REPORTS,VIEW_OWN_PROFILE])
 def test_frontend_permission_constants_match_backend():
     import pathlib,re
