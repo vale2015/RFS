@@ -1,5 +1,9 @@
 # RFS current handover
 
+## 30 November - #8 API limits reviewed and pushed
+
+- PM named #8 (STANDARD, RFS-BE / RFS-BE-REVIEW, `rfs8-api-limits`). Backend shared validation module, 413 body limit, date and numeric query checks, malformed-input tests. Review PASS: 185 new tests passed; full backend suite 483 passed, 7 skipped. Commit `444591f` is on `main`; Vercel production READY for `rfs` and `rfs-backend`. Live: health 200; unauthenticated oversized booking POST gave 413 JSON. Signed-in 400 rules not live-checked. Tracker #8 and CURRENT_STATE updated; still Partial, Trello IN PROGRESS. Open: PM confirmation of numeric limits, path-date validation, booking update 400-vs-404 order. Next: PM decision, then a signed-in check.
+
 ## 30 November - #83 payment research in review
 
 - PM named #83. Workflow `rfs83-payment-provider-research` (QUICK, RFS-SEC pair): [research](../product/PAYMENT_PROVIDER_RESEARCH.md) recommends Stripe hosted Checkout `setup` link from the chatbot plus an authorised off-session no-show charge; GoCardless ruled out. Review attempt 1 (one stall, then retry) returned one Low fix; attempt 2 passed. Reviewed; then the PM kept #83 in READY (tracker Open, Trello READY) with the provider choice deferred; #82 must not start before that choice. Docs only. PM named #8 next, in a fresh session.
