@@ -1,5 +1,9 @@
 # RFS current handover
 
+## 30 November - #8 Done
+
+- PM accepted the numeric limits and marked #8 Done after the signed-in live check (PM-run, not observed by the coordinator). Code `444591f` and `f17f758` on main, both Vercel production builds READY, live 413 checked. Tracker Done; Trello DONE. No Supabase change.
+
 ## 30 November - #8 API limits reviewed, pushed and follow-up fixed
 
 - PM named #8 (STANDARD, RFS-BE / RFS-BE-REVIEW, `rfs8-api-limits`). Backend shared validation module, 413 body limit, date and numeric query checks, malformed-input tests. Review PASS: 185 new tests passed; full backend suite 483 passed, 7 skipped. Commit `444591f` is on `main`; Vercel production READY for `rfs` and `rfs-backend`. Live: health 200; unauthenticated oversized booking POST gave 413 JSON. Signed-in 400 rules not live-checked. Tracker #8 and CURRENT_STATE updated; still Partial, Trello IN PROGRESS. Follow-up `f17f758` (on `main`, PM-instructed push): path-date validation on four routes and booking update 404-before-400. Review PASS (17 probes; focused 206 passed; full backend 504 passed, 7 skipped). Vercel production READY for `rfs` and `rfs-backend`; live `/api/health/` 200; signed-in 400/404 rules not live-checked; no Supabase change. Open: PM confirmation of numeric limits. Next: PM decision, then a signed-in check of the 400/404 rules.
