@@ -12,3 +12,5 @@ supabase/.temp/
 
 # Local workflow counters/reports contain private session metadata.
 .workflow-usage/
+
+.claude/settings.local.json
