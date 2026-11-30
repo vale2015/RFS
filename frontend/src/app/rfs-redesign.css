@@ -244,7 +244,7 @@
 .rfs-forecast-page .staff-table th small { font-weight: 400; }
 .settings-page.rfs-forecast-page .settings-tabs,.rfs-forecast-page .staff-filters,.rfs-forecast-page .profile-card { margin: 0; }
 .rfs-forecast-page .staff-notice { margin: 0; }
-.rfs-forecast-page > [aria-live]:empty { margin-top: -18px; }
+.rfs-forecast-page > [aria-live]:empty { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; pointer-events: none; }
 .manager-chat-workspace .rfs-forecast-page { gap: 12px; }
 .manager-chat-workspace .rfs-forecast-header h1 { margin: 0; font-size: 18px; letter-spacing: 0; }
 .manager-chat-workspace .rfs-forecast-header p:last-child { font-size: 12px; line-height: 1.4; }
