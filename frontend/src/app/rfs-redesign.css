@@ -235,7 +235,16 @@
 .rfs-forecast-state p { margin: 0 0 12px; font-size: 14px; }
 .rfs-forecast-state button { padding: 8px 13px; border: 1px solid #a7141c; border-radius: 7px; background: #fff; color: #a7141c; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 
-.rfs-staff-run { flex: none; padding: 7px 10px; border: 1px solid #eceef1; border-radius: 7px; color: #505a69; background: #fff; font-size: 12px; font-weight: 700; }
+.rfs-reports-more,.rfs-support-body,.rfs-support-form { padding: 0 22px 22px; }
+.rfs-reports-more .report-history-more { margin-top: 0; }
+.rfs-forecast-page .accuracy-entry,.rfs-forecast-page .accuracy-segments { margin: 0; }
+.rfs-forecast-page .accuracy-segments { gap: 18px; }
+.rfs-support-table { min-width: 360px; }
+.rfs-forecast-page .staff-table { min-width: 980px; }
+.rfs-forecast-page .staff-table th small { font-weight: 400; }
+.settings-page.rfs-forecast-page .settings-tabs,.rfs-forecast-page .staff-filters,.rfs-forecast-page .profile-card { margin: 0; }
+.rfs-forecast-page .staff-notice { margin: 0; }
+.rfs-forecast-controls .accuracy-window { margin-top: 0; }.rfs-staff-run { flex: none; padding: 7px 10px; border: 1px solid #eceef1; border-radius: 7px; color: #505a69; background: #fff; font-size: 12px; font-weight: 700; }
 .rfs-staff-controls { justify-content: flex-start; flex-wrap: wrap; }
 .rfs-staff-stats .summary-card { min-width: 0; }
 .rfs-staff-main { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, .9fr); gap: 16px; align-items: stretch; }

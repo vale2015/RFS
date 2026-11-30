@@ -48,11 +48,11 @@ export default function StaffManagement({ initialSearch = "" }) {
     }
   }
 
-  return <>
-    <div className="staff-page-header"><div><h1>Staff Management</h1><p>Manage application access separately from operational restaurant roles.</p></div><button type="button" onClick={() => setRegisterOpen(true)}>Register staff member</button></div>
+  return <div className="rfs-forecast-page">
+    <header className="rfs-forecast-header"><div><p className="rfs-forecast-kicker">Team / Access</p><h1>Staff Management</h1><p>Manage application access separately from operational restaurant roles.</p></div><button type="button" className="rfs-page-action" onClick={() => setRegisterOpen(true)}>Register staff member</button></header>
     <div aria-live="polite">{notice && <p className="staff-notice">{notice}</p>}</div>
     <StaffFilters value={filters} onChange={setFilters} roles={api.roles} />
-    {api.loading ? <p>Loading staff accounts…</p> : api.error ? <p role="alert">{api.error}</p> : <StaffTable staff={api.staff} onEdit={setEdit} onStatus={(member, status) => setStatusAction({ member, status })} onReset={setResetAction} />}
+    {api.loading ? <section className="dashboard-panel rfs-forecast-state" role="status">Loading staff accounts…</section> : api.error ? <section className="dashboard-panel rfs-forecast-state" role="alert"><h2>Staff accounts unavailable</h2><p>{api.error}</p></section> : <StaffTable staff={api.staff} onEdit={setEdit} onStatus={(member, status) => setStatusAction({ member, status })} onReset={setResetAction} />}
     {registerOpen && <InviteStaffModal roles={api.roles} onClose={() => setRegisterOpen(false)} onSubmit={async (values) => { await perform(() => api.register(values), "Staff member registered and ready to sign in."); setRegisterOpen(false); }} />}
     {link && <ActivationLinkDialog result={link} onClose={() => setLink(null)} />}
     {edit && <EditStaffModal member={edit} roles={api.roles} onClose={() => setEdit(null)} onSubmit={async (values) => { await perform(() => api.update(edit.id, values), "Staff account updated."); setEdit(null); }} />}
@@ -64,5 +64,5 @@ export default function StaffManagement({ initialSearch = "" }) {
       finally { setStatusBusy(false); }
     }} />}
     {resetAction && <StaffResetDialog member={resetAction} busy={resetBusy} onClose={() => setResetAction(null)} onConfirm={confirmReset} />}
-  </>;
+  </div>;
 }

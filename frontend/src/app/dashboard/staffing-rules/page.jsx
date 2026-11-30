@@ -5,7 +5,7 @@ import { API_BASE } from "@/lib/api";
 
 
 // Display staffing rules and operational role data.
-export default function StaffingRulesPage() {
+export default function StaffingRulesPage({ embedded = false }) {
   const [staffingRules, setStaffingRules] = useState([]);
   const [staffRoles, setStaffRoles] = useState([]);
 
@@ -71,120 +71,117 @@ export default function StaffingRulesPage() {
   }, []);
 
 
+  const Heading = embedded ? "h2" : "h1";
+  const header = (
+    <header className="rfs-forecast-header">
+      <div>
+        {!embedded && <p className="rfs-forecast-kicker">Planning / Staffing rules</p>}
+        <Heading>Staffing Rules by Department</Heading>
+        <p>
+          Staff requirements are based on the restaurant&apos;s minimum and
+          maximum seating capacity and the expected reservation-demand level.
+        </p>
+      </div>
+    </header>
+  );
+
   if (loading) {
     return (
-      <div className="dashboard-main">
-        <h1>Staffing Rules by Department</h1>
-        <p>Loading staffing rules...</p>
+      <div className="rfs-forecast-page">
+        {header}
+        <section className="dashboard-panel rfs-forecast-state" role="status">Loading staffing rules...</section>
       </div>
     );
   }
 
-
   return (
-    <div className="dashboard-main">
-        <section className="staffing-rules-header">
-          <h1>Staffing Rules by Department</h1>
+    <div className="rfs-forecast-page">
+      {header}
 
-          <p>
-            Staff requirements are based on the restaurant&apos;s minimum and
-            maximum seating capacity and the expected reservation-demand level.
-          </p>
+      {errorMessage ? (
+        <section className="dashboard-panel rfs-forecast-state" role="alert">
+          <h2>Staffing rules unavailable</h2>
+          <p>{errorMessage}</p>
         </section>
+      ) : (
+        <>
+          <section className="dashboard-panel rfs-forecast-details" aria-labelledby="rfs-rules-title">
+            <div className="rfs-forecast-details-heading"><div><h2 id="rfs-rules-title">Demand-level rules</h2></div></div>
+            <div className="booking-table-wrapper">
+              <table className="booking-table rfs-forecast-table">
+                <caption className="sr-only">Staffing rules by demand level</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Demand Level</th>
+                    <th scope="col">Min Covers</th>
+                    <th scope="col">Max Covers</th>
+                    <th scope="col">Total Staff</th>
+                    <th scope="col">Front of House</th>
+                    <th scope="col">Kitchen</th>
+                    <th scope="col">Bar</th>
+                    <th scope="col">Supervisor</th>
+                  </tr>
+                </thead>
 
-        <section className="dashboard-panel staffing-rules-panel">
-          <h2 className="dashboard-panel-title">
-            Staffing Rules by Department
-          </h2>
-
-          {errorMessage ? (
-            <p className="error-message" role="alert">
-              {errorMessage}
-            </p>
-          ) : (
-            <>
-              <div className="booking-table-wrapper">
-                <table className="booking-table">
-                  <thead>
-                    <tr>
-                      <th>Demand Level</th>
-                      <th>Min Covers</th>
-                      <th>Max Covers</th>
-                      <th>Total Staff</th>
-                      <th>Front of House</th>
-                      <th>Kitchen</th>
-                      <th>Bar</th>
-                      <th>Supervisor</th>
-                    </tr>
-                  </thead>
-
-                  <tbody>
-                    {staffingRules.length > 0 ? (
-                      staffingRules.map((rule) => (
-                        <tr key={rule.id}>
-                          <td>{rule.demand_level}</td>
-                          <td>{rule.min_covers}</td>
-                          <td>{rule.max_covers}</td>
-                          <td>{rule.total_staff}</td>
-                          <td>{rule.front_of_house}</td>
-                          <td>{rule.kitchen}</td>
-                          <td>{rule.bar}</td>
-                          <td>{rule.supervisor}</td>
-                        </tr>
-                      ))
-                    ) : (
-                      <tr>
-                        <td colSpan="8">
-                          No staffing-rule data found.
-                        </td>
+                <tbody>
+                  {staffingRules.length > 0 ? (
+                    staffingRules.map((rule) => (
+                      <tr key={rule.id}>
+                        <td>{rule.demand_level}</td>
+                        <td>{rule.min_covers}</td>
+                        <td>{rule.max_covers}</td>
+                        <td>{rule.total_staff}</td>
+                        <td>{rule.front_of_house}</td>
+                        <td>{rule.kitchen}</td>
+                        <td>{rule.bar}</td>
+                        <td>{rule.supervisor}</td>
                       </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-
-              <h2 className="dashboard-panel-title operational-role-title">
-                Operational Role Data
-              </h2>
-
-              <div className="booking-table-wrapper">
-                <table className="booking-table">
-                  <thead>
+                    ))
+                  ) : (
                     <tr>
-                      <th>Role Name</th>
-                      <th>Department</th>
-                      <th>Hourly Rate</th>
-                      <th>Standard Shift Hours</th>
+                      <td colSpan="8">No staffing-rule data found.</td>
                     </tr>
-                  </thead>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
 
-                  <tbody>
-                    {staffRoles.length > 0 ? (
-                      staffRoles.map((role) => (
-                        <tr key={role.id}>
-                          <td>{role.role_name}</td>
-                          <td>{role.department}</td>
-                          <td>
-                            £{Number(role.hourly_rate).toFixed(2)}
-                          </td>
-                          <td>
-                            {Number(role.standard_shift_hours).toFixed(2)}
-                          </td>
-                        </tr>
-                      ))
-                    ) : (
-                      <tr>
-                        <td colSpan="4">
-                          No staff-role data found.
-                        </td>
+          <section className="dashboard-panel rfs-forecast-details" aria-labelledby="rfs-roles-title">
+            <div className="rfs-forecast-details-heading"><div><h2 id="rfs-roles-title">Operational Role Data</h2></div></div>
+            <div className="booking-table-wrapper">
+              <table className="booking-table rfs-forecast-table">
+                <caption className="sr-only">Operational roles, rates and shift hours</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Role Name</th>
+                    <th scope="col">Department</th>
+                    <th scope="col">Hourly Rate</th>
+                    <th scope="col">Standard Shift Hours</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {staffRoles.length > 0 ? (
+                    staffRoles.map((role) => (
+                      <tr key={role.id}>
+                        <td>{role.role_name}</td>
+                        <td>{role.department}</td>
+                        <td>£{Number(role.hourly_rate).toFixed(2)}</td>
+                        <td>{Number(role.standard_shift_hours).toFixed(2)}</td>
                       </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </>
-          )}
-        </section>
+                    ))
+                  ) : (
+                    <tr>
+                      <td colSpan="4">No staff-role data found.</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </>
+      )}
     </div>
   );
 }
