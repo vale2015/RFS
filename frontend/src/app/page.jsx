@@ -47,7 +47,8 @@ export default function HomePage() {
       // Nothing is saved in localStorage.
       setPassword("");
 
-      router.replace(data?.user?.role === "staff" ? "/dashboard/profile" : "/dashboard");
+      // Every role lands on /dashboard; business widgets there depend on view_dashboard.
+      router.replace("/dashboard");
       router.refresh();
     } catch (error) {
       console.error("Login request failed:", error);

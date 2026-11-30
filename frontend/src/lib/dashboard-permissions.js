@@ -1,7 +1,8 @@
 import { PERMISSIONS } from "./permissions.js";
 
 const ROUTE_PERMISSIONS = {
-  "/dashboard": PERMISSIONS.VIEW_DASHBOARD,
+  // Every signed-in role lands here; business widgets are gated separately by view_dashboard.
+  "/dashboard": PERMISSIONS.VIEW_OWN_PROFILE,
   "/dashboard/bookings": PERMISSIONS.MANAGE_BOOKINGS,
   "/dashboard/createBooking": PERMISSIONS.MANAGE_BOOKINGS,
   "/dashboard/local-events": PERMISSIONS.VIEW_FORECASTS,

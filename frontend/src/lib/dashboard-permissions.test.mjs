@@ -6,7 +6,7 @@ import { hasPermission, PERMISSIONS } from "./permissions.js";
 
 test("dashboard routes keep their page permissions", () => {
   const routes = new Map([
-    ["/dashboard", PERMISSIONS.VIEW_DASHBOARD],
+    ["/dashboard", PERMISSIONS.VIEW_OWN_PROFILE],
     ["/dashboard/bookings", PERMISSIONS.MANAGE_BOOKINGS],
     ["/dashboard/createBooking", PERMISSIONS.MANAGE_BOOKINGS],
     ["/dashboard/local-events", PERMISSIONS.VIEW_FORECASTS],
@@ -31,4 +31,13 @@ test("saved-report details deny a user without report access", () => {
   const permission = dashboardPermission("/dashboard/reports/history/1");
   assert.equal(hasPermission({ permissions: [PERMISSIONS.VIEW_OWN_PROFILE] }, permission), false);
   assert.equal(hasPermission({ permissions: [PERMISSIONS.VIEW_REPORTS] }, permission), true);
+});
+
+test("every access level lands on /dashboard without a denied page", () => {
+  const manager = { permissions: [PERMISSIONS.VIEW_DASHBOARD, PERMISSIONS.VIEW_OWN_PROFILE] };
+  const supervisor = { permissions: [PERMISSIONS.VIEW_DASHBOARD, PERMISSIONS.VIEW_OWN_PROFILE] };
+  const staff = { permissions: [PERMISSIONS.VIEW_OWN_PROFILE] };
+  const landing = dashboardPermission("/dashboard");
+  for (const user of [manager, supervisor, staff]) assert.equal(hasPermission(user, landing), true);
+  assert.equal(hasPermission(staff, PERMISSIONS.VIEW_DASHBOARD), false);
 });

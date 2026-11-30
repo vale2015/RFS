@@ -283,3 +283,9 @@ Assumptions the PM may override without blocking:
 - **Q4 Existing accounts:** every existing `manager` account, including the PM's, becomes Restaurant Manager.
 - **Landing page:** everyone lands on the same page; the features available there depend on the role.
 - **Pay rates (PM, 30 November 2026):** every role, including the four legacy roles, gets a new made-up but consistent rate instead of copying legacy rates. Hourly: Bar Commis £12.75, Bartender £13.50, Commis £12.75, Waiter £13.25, Supervisor £15.00, Kitchen Porter £12.75, Starters £14.00, Pizza £14.00, Pasta £14.50, Dessert £14.50, Mains/Pass £16.00. Fixed annual (Management): Bar Manager £36,000, Restaurant Manager £42,000, Head Chef £45,000, Owner £60,000. P1 stores the rates; P3 converts fixed salaries to an hourly cost for staffing forecasts and updates the staff-cost regression test, which will show changed figures.
+
+### P4 frontend rework (attempt 2, 30 November 2026)
+
+- Edit dialog: when the staff detail has `has_profile` false the form requires every mandatory field and the job role and saves through `POST /api/staff/<id>/complete-profile` with `expected_updated_at`. Only error code `STALE_STAFF_EDIT` offers "Reload latest details"; any other 409 shows its message and keeps the form.
+- All staff dialogs share `useModalDialog`: Escape closes (ignored while a request runs), Tab stays inside, focus returns to the opening control.
+- Documents panel wraps and stacks at 320px. Registration tests use direct change events (about 0.7 s each instead of 3.5 s). Pixel-level 320px rendering is not browser-verified.
