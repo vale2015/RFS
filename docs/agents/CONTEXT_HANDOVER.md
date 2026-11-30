@@ -1,5 +1,9 @@
 # RFS current handover
 
+## 30 November - #83 payment research in review
+
+- PM named #83. Workflow `rfs83-payment-provider-research` (QUICK, RFS-SEC pair): [research](../product/PAYMENT_PROVIDER_RESEARCH.md) recommends Stripe hosted Checkout `setup` link from the chatbot plus an authorised off-session no-show charge; GoCardless ruled out. Review attempt 1 (one stall, then retry) returned one Low fix; attempt 2 passed. Reviewed; then the PM kept #83 in READY (tracker Open, Trello READY) with the provider choice deferred; #82 must not start before that choice. Docs only. PM named #8 next, in a fresh session.
+
 ## 30 November - #64 first scheduled run checked
 
 - The 29 November scheduled research run fired and published `7ac9c44` through Issue #26 / Actions run 46250852496 (Issue #25 failed validation first; both Issues still open). Only 3 of 13 sources were read, all partially: six non-Anthropic hosts are outside the cloud environment `env_01CQpNPCRSEytAxLaqCgQoHX` network allowlist. PM to widen the allowlist and decide on closing #25/#26; then verify the 6 December run. Tracker #64 updated; still Partial. Docs-only, not yet committed. No app, Supabase or Vercel change.
