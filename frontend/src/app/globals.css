@@ -3125,8 +3125,6 @@ button.event-impact-badge:hover {
 .manager-chat-composer button:disabled { opacity: .55; cursor: not-allowed; }
 .manager-chat-composer small { display: block; margin-top: 7px; color: #667085; font-size: 11px; }
 .manager-chat-workspace { margin-top: 16px; padding: 15px; border: 1px solid #e5e7eb; border-radius: 10px; background: #fff; }
-.manager-chat-workspace .staff-page-header h1 { margin: 0; font-size: 18px; }
-.manager-chat-workspace .staff-page-header p { font-size: 12px; }
 .manager-chat-workspace .staff-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .manager-chat :is(button,input,select):focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
 .report-view-period { display: flex; align-items: center; gap: 8px; margin: 0 0 18px; padding: 10px 14px; border: 1px solid #d5d7dc; border-radius: 9px; }

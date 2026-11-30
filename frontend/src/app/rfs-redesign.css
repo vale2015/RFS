@@ -244,7 +244,13 @@
 .rfs-forecast-page .staff-table th small { font-weight: 400; }
 .settings-page.rfs-forecast-page .settings-tabs,.rfs-forecast-page .staff-filters,.rfs-forecast-page .profile-card { margin: 0; }
 .rfs-forecast-page .staff-notice { margin: 0; }
-.rfs-forecast-controls .accuracy-window { margin-top: 0; }.rfs-staff-run { flex: none; padding: 7px 10px; border: 1px solid #eceef1; border-radius: 7px; color: #505a69; background: #fff; font-size: 12px; font-weight: 700; }
+.rfs-forecast-page > [aria-live]:empty { margin-top: -18px; }
+.manager-chat-workspace .rfs-forecast-page { gap: 12px; }
+.manager-chat-workspace .rfs-forecast-header h1 { margin: 0; font-size: 18px; letter-spacing: 0; }
+.manager-chat-workspace .rfs-forecast-header p:last-child { font-size: 12px; line-height: 1.4; }
+.manager-chat-workspace .rfs-forecast-kicker { margin-bottom: 4px; }
+.rfs-forecast-controls .accuracy-window { margin-top: 0; }
+.rfs-staff-run { flex: none; padding: 7px 10px; border: 1px solid #eceef1; border-radius: 7px; color: #505a69; background: #fff; font-size: 12px; font-weight: 700; }
 .rfs-staff-controls { justify-content: flex-start; flex-wrap: wrap; }
 .rfs-staff-stats .summary-card { min-width: 0; }
 .rfs-staff-main { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, .9fr); gap: 16px; align-items: stretch; }

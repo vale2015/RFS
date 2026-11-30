@@ -137,7 +137,7 @@ export default function ForecastAccuracyPage() {
       </div>
 
       {error && <section className="dashboard-panel rfs-forecast-state" role="alert"><h2>Forecast accuracy unavailable</h2><p>{error}</p></section>}
-      {notice && <p className="rfs-forecast-note" role="status">{notice}</p>}
+      {notice && <p className="staff-notice" role="status">{notice}</p>}
       {loading && <section className="dashboard-panel rfs-forecast-state" role="status">Loading forecast accuracy…</section>}
 
       {report && !loading && <>
