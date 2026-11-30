@@ -57,6 +57,10 @@ def get_staff_cost_forecast_records():
 # Return staff-cost forecast records for a specific date.
 def get_staff_cost_forecast_by_date(forecast_date):
     try:
+        try:
+            forecast_date = parse_iso_date(forecast_date, "forecast_date").isoformat()
+        except RequestValidationError as error:
+            return jsonify({"error": error.message}), 400
         result = get_staff_cost_forecast_by_date_service(forecast_date)
         return jsonify(result), 200
 

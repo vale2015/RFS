@@ -9,7 +9,7 @@ from app.services.forecast_accuracy_service import (
 )
 from app.services.permission_service import MANAGE_BOOKINGS, has_permission
 from app.utils.request_validation import (
-    RequestValidationError, query_choice, reject_unknown_fields, require_json_object,
+    RequestValidationError, parse_iso_date, query_choice, reject_unknown_fields, require_json_object,
 )
 
 
@@ -66,6 +66,10 @@ def create_actual():
 def update_actual(service_date):
     if not _can_record_actual():
         return _no_store({"error": "You cannot correct actual covers."}, 403)
+    try:
+        service_date = parse_iso_date(service_date, "service_date").isoformat()
+    except RequestValidationError as error:
+        return _no_store({"error": error.message}, 400)
     body = request.get_json(silent=True)
     try:
         require_json_object(body)

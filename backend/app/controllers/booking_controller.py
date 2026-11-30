@@ -141,6 +141,12 @@ def get_booking_by_id(booking_id):
 # Handles updates to an existing booking.
 def update_booking(booking_id):
     try:
+        # Look the booking up first so a missing booking is 404 even when
+        # the body is invalid.
+        existing_booking = fetch_booking_by_id_service(booking_id)
+        if not existing_booking:
+            return jsonify({"error": "Booking not found"}), 404
+
         # Read and validate the JSON body with the shared rules.
         try:
             data = require_json_object(request.get_json(silent=True),
@@ -158,11 +164,6 @@ def update_booking(booking_id):
                 raise RequestValidationError("Invalid booking_date format. Use YYYY-MM-DD.")
         except RequestValidationError as error:
             return jsonify({"error": error.message}), 400
-
-        # Check whether the booking exists before trying to update it.
-        existing_booking = fetch_booking_by_id_service(booking_id)
-        if not existing_booking:
-            return jsonify({"error": "Booking not found"}), 404
 
         # Use the new booking date if provided;
         # otherwise keep the existing booking date.

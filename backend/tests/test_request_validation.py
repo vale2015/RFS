@@ -472,3 +472,79 @@ def test_profile_update_valid_and_failure_is_safe(client, monkeypatch):
     monkeypatch.setattr(auth_controller, "update_own_profile", boom)
     response = client.patch("/api/auth/profile", json={"full_name": "Sam Cook"}, headers=AUTH)
     assert response.status_code == 500 and SENTINEL not in response.get_data(as_text=True)
+
+
+# ---- path dates and booking update order (#8 follow-up) ----------------
+
+BAD_PATH_DATES = ["2026-02-30", "20261103", "garbage", "1999-01-01", "2101-01-01"]
+
+
+@pytest.mark.parametrize("bad", BAD_PATH_DATES)
+def test_demand_path_date_rejects_bad_dates_before_database(client, monkeypatch, bad):
+    monkeypatch.setattr(demand_controller, "get_demand_record_by_date", unreachable)
+    monkeypatch.setattr(demand_controller, "delete_demand_record", unreachable)
+    for response in (client.get(f"/api/demand/date/{bad}", headers=AUTH),
+                     client.delete(f"/api/demand/date/{bad}", headers=AUTH)):
+        assert response.status_code == 400
+        assert bad not in response.get_data(as_text=True)
+
+
+def test_demand_path_date_valid_keeps_behavior(client, monkeypatch):
+    seen = []
+    monkeypatch.setattr(demand_controller, "get_demand_record_by_date",
+                        lambda d: seen.append(d) or {"date": d})
+    monkeypatch.setattr(demand_controller, "delete_demand_record", lambda d: 0)
+    assert client.get("/api/demand/date/2026-11-03", headers=AUTH).get_json() == {"date": "2026-11-03"}
+    assert seen == ["2026-11-03"]
+    assert client.delete("/api/demand/date/2026-11-03", headers=AUTH).status_code == 404
+    monkeypatch.setattr(demand_controller, "delete_demand_record", lambda d: 1)
+    assert client.delete("/api/demand/date/2026-11-03", headers=AUTH).status_code == 200
+
+
+def test_demand_path_date_authorization_runs_first(client, monkeypatch):
+    monkeypatch.setattr(demand_controller, "delete_demand_record", unreachable)
+    assert client.delete("/api/demand/date/garbage").status_code == 401
+
+
+@pytest.mark.parametrize("bad", BAD_PATH_DATES)
+def test_staff_cost_date_rejects_bad_dates_before_database(client, monkeypatch, bad):
+    import app.controllers.staff_cost_controller as staff_cost_controller
+    monkeypatch.setattr(staff_cost_controller, "get_staff_cost_forecast_by_date_service", unreachable)
+    response = client.get(f"/api/staff-cost/date/{bad}", headers=AUTH)
+    assert response.status_code == 400 and bad not in response.get_data(as_text=True)
+
+
+def test_staff_cost_date_valid_keeps_behavior(client, monkeypatch):
+    import app.controllers.staff_cost_controller as staff_cost_controller
+    monkeypatch.setattr(staff_cost_controller, "get_staff_cost_forecast_by_date_service",
+                        lambda d: [{"forecast_date": d}])
+    response = client.get("/api/staff-cost/date/2026-11-03", headers=AUTH)
+    assert response.status_code == 200 and response.get_json() == [{"forecast_date": "2026-11-03"}]
+
+
+@pytest.mark.parametrize("bad", BAD_PATH_DATES)
+def test_actual_correct_rejects_bad_path_dates(client, monkeypatch, bad):
+    monkeypatch.setattr(accuracy_controller, "correct_actual", unreachable)
+    body = {"actual_covers": 3, "reason": "because"}
+    response = client.patch(f"/api/staff-cost/actuals/{bad}", json=body, headers=AUTH)
+    assert response.status_code == 400 and bad not in response.get_data(as_text=True)
+
+
+def test_actual_correct_valid_path_date_reaches_service(client, monkeypatch):
+    monkeypatch.setattr(accuracy_controller, "correct_actual",
+                        lambda d, c, r, u: {"service_date": d, "actual_covers": c})
+    response = client.patch("/api/staff-cost/actuals/2026-01-05",
+                            json={"actual_covers": 3, "reason": "because"}, headers=AUTH)
+    assert response.status_code == 200 and response.get_json()["service_date"] == "2026-01-05"
+
+
+def test_booking_update_missing_booking_is_404_even_with_invalid_body(client, monkeypatch):
+    monkeypatch.setattr(booking_controller, "fetch_booking_by_id_service", lambda booking_id: None)
+    monkeypatch.setattr(booking_controller, "update_booking_and_sync_features", unreachable)
+    for body in ({"party_size": 0}, {"unexpected": 1}, {"booking_date": "garbage"}, {"party_size": 2}):
+        assert client.put("/api/booking/1", json=body, headers=AUTH).status_code == 404
+
+
+def test_booking_update_authorization_runs_before_lookup(client, monkeypatch):
+    monkeypatch.setattr(booking_controller, "fetch_booking_by_id_service", unreachable)
+    assert client.put("/api/booking/1", json={"party_size": 0}).status_code == 401

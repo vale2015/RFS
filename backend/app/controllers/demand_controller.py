@@ -77,6 +77,10 @@ def demand_stats():
 # Return demand data for a selected date.
 def get_demand_by_date(date):
     try:
+        try:
+            date = parse_iso_date(date, "date").isoformat()
+        except RequestValidationError as error:
+            return jsonify({"error": error.message}), 400
         row = get_demand_record_by_date(date)
 
         if row:
@@ -90,6 +94,10 @@ def get_demand_by_date(date):
 # Delete a demand record for a selected date.
 def delete_demand(date):
     try:
+        try:
+            date = parse_iso_date(date, "date").isoformat()
+        except RequestValidationError as error:
+            return jsonify({"error": error.message}), 400
         deleted_rows = delete_demand_record(date)
 
         if deleted_rows == 0:
