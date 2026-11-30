@@ -181,3 +181,32 @@ default-grant issue.
 `auth_rate_limit_counters` creates a server-only table for hashed login-email,
 login-IP, and public token-endpoint counters. It has no browser/Data API policy.
 The backend prunes counters older than two days opportunistically.
+
+## #81 staff registration expand migrations (P1, repository only)
+
+`20261130120000_staff_registration_81.sql` adds `staff_roles` organisation
+columns and the 11 new roles (15 in total; legacy rows keep id, name,
+department; they gain branch/area/access level, `costing_key` and the PM pay
+rate; all 15 roles carry `pay_type` hourly or fixed, with `annual_salary` for
+the four fixed Management roles and `hourly_rate` 0),
+deleting a chat action or its user keeps pending document metadata with
+`chat_action_id` NULL (no failing check; the orphan report lists it); it also
+widens `staff_chat_actions` drafts (4096 bytes, 30 minute default expiry, new
+keys; `application_role` stays allowed until P5/P6) and creates the server-only
+`staff_profiles` and `staff_documents` tables (RLS on, no client grants).
+`20261130120100_staff_documents_bucket_81.sql` creates the private
+`staff-documents` bucket only if `storage.buckets` exists, with no
+`storage.objects` policies. It is verifiable only at live apply (tracker #3).
+Neither migration has been applied to the live project; that needs specific PM
+approval. Before applying, take a read-only inventory of `staff_roles` (the
+migration aborts if the four legacy rows are not exactly one each).
+
+Replay: apply the migrations in order; on an empty database insert synthetic
+Chef/Kitchen, Waiter/Floor, Bartender/Bar and Supervisor/Management rows into
+`staff_roles` before `20261130120000`, then run
+[`verify_staff_registration.sql`](verify_staff_registration.sql) (it also
+reports overdue retention, orphan pending documents and accounts without a
+profile). The migration-replay workflow inserts those four synthetic rows
+before `20261130120000` and runs the script. Rollback
+SQL is in the header comments of both migrations; dropping the two new tables
+deletes their data.

@@ -1,0 +1,233 @@
+# #81 Staff registration, staff organisation and Management-only access: implementation plan
+
+30 November 2026. Author: RFS architect (FULL tier, plan only). Status: **proposed plan, not implemented**. The [tracker](../product/IMPROVEMENT_TRACKER.md) holds status and evidence. The [requirements](../product/STAFF_AND_BOOKING_WORKFLOW_REQUIREMENTS.md#81-staff-registration-staff-organisation-and-role-based-access) and the PM decisions of 27 and 30 November are binding. This plan extends #54/#69 ([chat workflow](STAFF_MANAGEMENT_CHAT_WORKFLOW.md), [registration UX](STAFF_REGISTRATION_UX_2026-11-20.md)). It changes no code, data or service.
+
+## 1. Gap analysis (evidence from the repository)
+
+| Area | Today | Required | Gap |
+|---|---|---|---|
+| System access | `users.role` is one of `manager`, `supervisor` or `staff` (`20260811153624`). `permission_service.ROLE_PERMISSIONS` grants `manage_staff_accounts` only to `manager`. | Only Management (Owner, Restaurant Manager, Bar Manager, Head Chef) can create or edit staff and see sensitive data. | Access is chosen separately from the job role ("System access" in #69). A Kitchen job role can hold `manager` access. |
+| Job roles | `staff_roles(role_name, department, hourly_rate, standard_shift_hours)`. `staff_cost_service.ROLE_MAP` finds Chef/Kitchen, Waiter/Floor, Bartender/Bar and Supervisor/**Management** by name and department. | 15 roles in a Branch, Area and Role structure. Supervisor sits under Front of house / Restaurant. | No branch, area or access level, and none of the 11 new roles. Renaming rows breaks staff-cost and report costing. |
+| Personal fields | `full_name` and `email` only | Name, surname, date of birth, passport number, full address | All missing |
+| Employment fields | `staff_role_id` only | Start date, salary type (hourly or fixed; Management is fixed), amount, probation period | All missing |
+| Documents | None. No storage client in the backend, which reaches Postgres through SQLAlchemy only. | Passport, right to work (always), tax number document, signed contract and CV, kept privately | No table, bucket, storage credential or upload path |
+| Body limits | Flask allows 1 MB for every request (`request_validation.MAX_REQUEST_BODY_BYTES`, #8). The Next proxy buffers the body. Vercel caps function bodies at about 4.5 MB. | Scanned documents | An upload route needs its own bounded limit |
+| Chat drafts | `staff_chat_actions.draft` holds at most 2048 bytes, with keys limited to `full_name`, `email`, `application_role` and `staff_role_id`. Drafts expire after 15 minutes, and expired drafts are cleared only on the same actor's next call. | All mandatory fields plus documents, with review and confirmation | Key list, size and expiry are too small. Expired drafts holding personal data could stay indefinitely. |
+| Landing | `app/page.jsx` sends `staff` to `/dashboard/profile` and everyone else to `/dashboard`. | All roles land on the same page (PM, 27 and 30 November). | Two different landing pages |
+| Audit | `staff_account_audit(action, metadata jsonb)` | Audit of access to and changes of sensitive data | Changes are audited, but nothing records reads or document access |
+
+## 2. Target design
+
+### 2.1 Staff organisation (system access follows the job role)
+
+Add `branch`, `area` (null for Kitchen and Management), `access_level` (`manager`, `supervisor` or `staff`), `costing_key` (nullable), `is_active` and `sort_order` to `staff_roles`, unique on (`branch`, `area`, `role_name`). System access is no longer chosen by hand: `users.role` is set from `staff_roles.access_level` on every create or edit. The existing permission checks, `require_permission` and the chat `_authorize_actor` then keep working unchanged.
+
+| Branch / Area | Roles (access level) |
+|---|---|
+| Front of house / Bar | Bartender, Bar Commis (staff) |
+| Front of house / Restaurant | Supervisor (supervisor), Waiter, Commis (staff) |
+| Kitchen | Starters, Pizza, Dessert, Kitchen Porter, Pasta, Mains/Pass (staff) |
+| Management | Owner, Restaurant Manager, Bar Manager (replaces the duplicate), Head Chef (manager; salary fixed) |
+
+Keep IDs and hourly rates by updating the legacy rows in place: Waiter, Bartender and Supervisor (moved to Front of house / Restaurant), and Chef renamed to Mains/Pass. Costing switches from (`role_name`, `department`) to `costing_key` (`kitchen_staff` maps to Mains/Pass, `floor_staff` to Waiter, `bar_staff` to Bartender, `supervisor_staff` to Supervisor). `department` stays as a display label for existing consumers. New roles copy the costing rate of the closest existing role. The PM may override these rates, which feed forecasts only and are not personal pay.
+
+### 2.2 Personal and employment data: new table `staff_profiles`
+
+Use a table separate from `users` so that `SAFE_SELECT`, auth and list endpoints can never return sensitive columns by accident. Its columns:
+
+- `user_id` (PK, FK to users, `ON DELETE RESTRICT`)
+- Name: `given_name` and `family_name`. `users.full_name` is kept in step by the service.
+- `date_of_birth`
+- `passport_number`: upper-case, 5–20 letters and digits
+- Address: `address_line1`, optional `address_line2`, `city`, `postcode`, `country` (default `GB`)
+- `start_date`
+- `salary_type` (`hourly` or `fixed`) and `salary_amount` (greater than 0; per hour, or gross per year)
+- `probation_months` (0–12)
+- `employment_end_date` (nullable, used for retention)
+- `created_by`, `updated_by` and timestamps
+
+Every column except the optional address line is NOT NULL, so a new profile is always complete. Existing accounts show **Profile incomplete** until Management completes them. They are not blocked. The service enforces three cross-table rules and a verify script detects any drift:
+
+- Management roles use fixed salary.
+- Age at the start date is at least 16. This is an assumption to confirm.
+- `users.role` matches `access_level`.
+
+### 2.3 Documents: table `staff_documents` and a private bucket
+
+- **Table columns:** `id uuid`; `user_id` (null while a chat draft is pending); `chat_action_id`; `doc_type` (`passport`, `right_to_work`, `tax_number`, `employment_contract`, `cv`); `state` (`pending`, `stored`, `superseded`, `deleted`); `storage_key` (`documents/<uuid>`, with no name or personal data); `content_type`; `size_bytes`; `sha256`; `original_filename` (sanitised, up to 120 characters, treated as sensitive); `uploaded_by`; `uploaded_at`; `retention_until`; `deleted_at`.
+- **Index:** a unique partial index on (`user_id`, `doc_type`) where `state='stored'`. Replacing a document supersedes the old one and never overwrites it.
+- **Bucket:** a private Supabase Storage bucket `staff-documents` (`public=false`, `file_size_limit` 4 MB, MIME types `application/pdf`, `image/jpeg` and `image/png`). It has **no** `storage.objects` policies, so only the backend's server-side service credential can reach it. The browser never holds a storage credential.
+- **Upload:** one file per request through the existing Next proxy to a Flask route with its own 4 MB limit. That route is exempt from the 1 MB global hook through a narrow allowlist. Before storing a file, the backend checks the declared type, magic bytes and size, and computes SHA-256. It never parses, converts or previews the content. Validating before anything is stored is preferred to direct signed uploads (a signed-upload variant is the fallback if larger files are needed).
+- **Download:** Management only. The backend issues a signed URL that expires after 60 seconds, with `download=` so the file is saved and never shown inline, and audits each issue. Lists show type, date and size, never a URL.
+- **Not antivirus-scanned:** no malware scanner is available. The type allowlist, magic-byte check, attachment-only download and no server-side parsing reduce the risk, which remains accepted until a scanner is added.
+- **Fallback if the PM rejects the bucket or service key:** a `bytea` table in Postgres. It is transactional and can be replayed locally, but it grows the database (15 seed staff × 5 documents × up to 4 MB).
+
+### 2.4 Retention proposal (for PM approval; not legal advice)
+
+- **Right-to-work and passport copies:** end of employment plus 2 years. This follows UK Home Office right-to-work guidance.
+- **Signed contract and tax document:** end of employment plus 6 years.
+- **CV:** end of employment plus 1 year.
+- **Profile fields:** kept as long as the longest document rule.
+
+Deactivating an account sets `employment_end_date` and `retention_until`. A scheduled purge job is **out of #81 scope**. It is proposed as a separate tracker item; until it exists, a verify query lists overdue rows.
+
+### 2.5 Permissions and audit
+
+- Add `view_staff_sensitive_data` and `manage_staff_documents` to `ROLE_PERMISSIONS[manager]` only, mirrored in `frontend/src/lib/permissions.js`. Front of house and Kitchen roles, Supervisor included, gain nothing.
+- The last-active-manager guard stays. The proposed Owner rule (only an Owner can grant or remove Owner) waits on question Q2.
+- An account's own profile page shows only non-sensitive fields.
+- Passport numbers are masked to the last 3 characters in lists, reviews, snapshots and receipts. Seeing the full value takes an explicit Management action, and that action is audited.
+- New audit actions record **field names only, never values**: `staff_profile_created`, `staff_profile_updated`, `staff_sensitive_viewed`, `staff_document_uploaded`, `staff_document_url_issued`, `staff_document_superseded` and `staff_document_deleted`.
+- Logs and errors never include personal values, file contents or signed URLs.
+
+### 2.6 Chat flow (extends the #54/#69 state machine)
+
+- **Intent detection stays deterministic.** The AI model never receives staff fields or documents.
+- **Every sensitive value goes through structured fields** in the staff panel, sent through `/api/backend` to Flask, as the password already is. `/api/chatbot` gains a guard: a message that looks like a passport number, date of birth or postcode while a staff draft is active is not forwarded to the model, and the user is pointed to the secure fields. Pattern matching is imperfect, which is a known residual risk.
+- **Draft:** the draft takes the new keys; `application_role` is removed because access is derived from the job role. The size limit rises to about 4 KB and expiry to 30 minutes. Expiry sweeps **all** actors on every staff-chat call, so personal data does not stay in abandoned drafts.
+- **Documents in the draft:** uploads become `pending` documents linked to `chat_action_id`. They can be retried by document type: a new upload supersedes the pending one.
+- **Review:** shows every field, with the passport masked, the four required documents and the contract status. Confirmation uses the existing exact `revision` and idempotent receipt.
+- **Confirm:** creates the user, profile and document links in one transaction. A replay returns the stored, masked receipt.
+- **Clean-up:** cancel or expiry deletes the pending objects through a compensating step, and the verify script reports orphans.
+- **Edit:** the same structure, with masked before/after values. Replacing a document supersedes the old one.
+
+## 3. Packages (sequential; one owner and a separate reviewer each)
+
+Order: **P1 DB → P2 SEC → P3 BE → P4 FE → P5 BOT → P6 DB (contract and seed) → release gates**. Each package runs on local or mocked evidence only. Live actions wait for release gates.
+
+### P1 RFS-DB: expand migration (reviewer: rfs-database-reviewer)
+- **Scope:** add the new `staff_roles` columns and the 11 new roles, filling `costing_key` on the legacy rows without renaming them yet. Add `staff_profiles` and `staff_documents` with RLS enabled and access revoked from `anon` and `authenticated`. Widen the `staff_chat_actions` key list, size limit and expiry. Create the bucket in a **separate migration** that runs only when the `storage` schema exists. Changes are additive only, so the current backend keeps working.
+- **Files:** `supabase/migrations/<ts>_staff_registration_81.sql`, `<ts>_staff_documents_bucket_81.sql`, `supabase/verify_staff_registration.sql`, `supabase/verify_access.sql`, `schema_snapshot.sql`.
+- **Acceptance:**
+  - Replays cleanly after existing migrations on local Postgres.
+  - The 15 roles have the right access levels.
+  - New tables cannot be read by `anon` or `authenticated`.
+  - The verify script passes.
+  - Rollback notes are included.
+- **Tests:** a replay, the verify SQL, and an access check (one Supabase-only step cannot be checked on plain Postgres).
+- **Depends on:** #3 (no local Supabase stack). Storage policies cannot be replayed locally, so the bucket SQL is reviewed but verified only at live apply.
+- **Risks:** a live drift in `staff_roles` content. Before the contract step, take a read-only inventory of role rows and of the `users.role` and `staff_role_id` counts. No personal values are needed.
+
+### P2 RFS-SEC: defensive controls (reviewer: rfs-security-reviewer)
+- **Scope:**
+  - New permissions and their frontend mirror.
+  - Rules that derive access from the job role and block escalation (Owner rule pending Q2).
+  - A storage client module: server-only service credential from the environment, 60-second signed URLs, no logging of URLs.
+  - File validation: allowlist, magic bytes, 4 MB limit, filename cleaning.
+  - Masking helpers and the per-route upload limit exemption.
+  - The audit event schema.
+  - The chat-route sensitive-input guard spec, for P5 to implement.
+- **Files:** `backend/app/services/permission_service.py`, new `document_storage_service.py`, `file_validation.py`, `utils/request_validation.py`, `backend/app/__init__.py` (exemption only), `frontend/src/lib/permissions.js`, tests.
+- **Acceptance:**
+  - Only the manager access level holds the new permissions.
+  - Forged types, polyglot files, files over 4 MB and path tricks are rejected.
+  - No secret or personal value appears in logs.
+  - The 1 MB limit still applies to every other route.
+- **Tests:** unit tests for the validator and masking, the permission matrix for all 15 roles, and limit regressions from #8.
+- **Risks:** mishandling the service key. It belongs in the backend Vercel environment only and needs PM approval.
+
+### P3 RFS-BE: services and APIs (reviewer: rfs-backend-reviewer)
+- **Scope:**
+  - Validation for every field.
+  - Create, edit and complete-profile operations that write `users` and `staff_profiles` in one transaction.
+  - Document endpoints: upload, list metadata, issue a signed URL, supersede.
+  - A sensitive-view endpoint (Management, audited).
+  - Costing lookup switched to `costing_key`, with a fallback by name for one release.
+  - Retention fields set on deactivation.
+  - Staff list flag for incomplete profiles.
+- **Files:** `staff_service.py`, `staff_validation_service.py`, `staff_cost_service.py`, `report_service.py`, `auth_service.py` (no sensitive fields), `api/staff_route.py`, controllers, tests.
+- **Acceptance:**
+  - Every mandatory field is validated server-side.
+  - Supervisor, Front of house and Kitchen get 403 on all staff and document endpoints.
+  - Management salary is fixed.
+  - Costing results are unchanged before and after the legacy renames.
+  - Responses mask passport numbers.
+- **Tests:** API contract tests per role, transaction rollback, duplicate email, stale edit, costing regression (staff cost and reports), document upload with a mocked storage client.
+- **Depends on:** P1 and P2.
+- **Risks:** a cost or report regression; an accidental sensitive field in `SAFE_SELECT`.
+
+### P4 RFS-FE: staff forms, document panel, landing (reviewer: rfs-frontend-reviewer; rfs-ux-reviewer for layout)
+- **Scope:**
+  - `InviteStaffModal` and `EditStaffModal` carry every field, grouped as Personal, Employment and Documents.
+  - The job-role picker is grouped by branch and area. System access is shown read-only, derived from the job role.
+  - Salary type is locked to fixed for Management.
+  - A reusable `StaffDocumentsPanel` for upload, status and download.
+  - Masked passport with an audited reveal. Table flag for incomplete profiles.
+  - **Landing:** every role is sent to `/dashboard`. `/dashboard` requires only `view_own_profile` and shows business widgets only with `view_dashboard`. Other roles see a welcome card and a profile link. Backend dashboard APIs keep their current permissions.
+- **Files:** `components/staff/*`, a new `components/staff/StaffDocumentsPanel.jsx`, `app/page.jsx`, `lib/dashboard-permissions.js`, `app/dashboard/page.jsx`, tests.
+- **Acceptance:**
+  - The forms block submission until every mandatory field and required document is present.
+  - No sensitive field is visible to non-Management roles.
+  - All 15 roles land on `/dashboard` without a 403 loop.
+  - Keyboard and 320 px layouts work.
+- **Tests:** component tests per field and role; landing tests for the manager, supervisor and staff access levels.
+- **Depends on:** P3.
+
+### P5 RFS-BOT: chat registration and edit (reviewer: rfs-ai-chatbot-reviewer)
+- **Scope:**
+  - `staff_chat_service.py` handles the new draft keys, documents in the draft, masked review, the confirm transaction, the sweep across all actors and compensating clean-up.
+  - `StaffConversation.jsx` collects every field in structured steps and reuses `StaffDocumentsPanel`.
+  - The `/api/chatbot` sensitive-input guard.
+  - Updates to the chat workflow docs.
+- **Acceptance:**
+  - A Management user can register a complete staff member entirely in chat: review, then explicit Confirm.
+  - A double confirm or a network retry creates one account with one set of documents.
+  - Cancel or expiry leaves no pending objects.
+  - The model receives no field values, documents or URLs.
+  - Non-Management users are refused.
+- **Tests:** service tests (state machine, replay, expiry sweep, orphans); component tests; route tests showing sensitive messages are not forwarded; a chatbot evaluation of intent routing; the #54/#69 regressions.
+- **Depends on:** P3 and P4.
+- **Risks:** personal data typed into free text (mitigated by the guard and the UI copy); long sessions running past expiry.
+
+### P6 RFS-DB: contract migration and local seed (reviewer: rfs-database-reviewer)
+- **Scope:**
+  - The contract migration: rename legacy roles in place, map existing accounts to job roles per Q4, and enforce access-level consistency.
+  - `supabase/seed/staff_81_fictitious.sql` plus a local loader script with 15 fictitious employees, one per role:
+    - Emails on the reserved `example.invalid` domain.
+    - Passport numbers clearly fake (`TEST0000NN`) and fictional addresses.
+    - One generated PDF per required document, each marked "FICTITIOUS SAMPLE".
+    - An unusable password hash and status `inactive` by default. A local-only password, read from the environment, can be used to test roles.
+- **Acceptance:**
+  - The seed is idempotent locally.
+  - All 15 profiles are complete.
+  - No real identity data is used.
+  - Costing results match the P3 baseline.
+- **Depends on:** P3 (backend tolerant of both role labels) and Q4.
+
+### Release gates (coordinator; each needs specific PM approval)
+1. Create the private bucket and add the backend service credential and Supabase URL to the backend Vercel environment only.
+2. Apply the P1 migrations live, deploy P2–P5 (merge to `main` under the standing approval), then apply P6 live.
+3. Seed the 15 fictitious employees live, which needs a specific approval beyond the 27 November consent to create records.
+4. PM signs in and checks each of the 4 Management roles and one non-Management role.
+
+Record Git, Supabase, Vercel and PM-acceptance states separately in the tracker.
+
+## 4. Key risks
+- **Personal data reaching the model or logs:** structured fields, the route guard and redaction tests.
+- **Costing regression from role renames:** expand/contract with `costing_key` and a before/after regression test.
+- **Privilege escalation through Management-granted roles:** Q2 and the last-manager guard.
+- **Unscanned uploads:** strict validation and attachment-only download.
+- **#3 blocks local Storage replay:** bucket SQL is verified at live apply.
+- **Retention without a purge job:** a verify query until a follow-up item is delivered.
+
+## 5. PM questions (essential only)
+1. **Q1 Contract timing:** can an account be created before the signed contract is uploaded, flagged "Contract outstanding"? Recommended: yes; the other four documents are required at submit.
+2. **Q2 Owner control:** can any Management role grant or remove Owner and the other Management roles? Recommended: only an Owner grants or removes Owner.
+3. **Q3 Retention:** approve the periods in section 2.4, or refer them for legal or HR confirmation.
+4. **Q4 Existing accounts:** which Management job role does each existing `manager` account get? Recommended: the PM's account becomes Owner and any other manager becomes Restaurant Manager.
+
+Assumptions the PM may override without blocking:
+- Salary amount is per hour for hourly pay or gross per year for fixed pay.
+- Probation period is 0–12 months.
+- Minimum age is 16.
+- Files are PDF, JPEG or PNG, up to 4 MB each.
+- Costing rates for the new roles copy the closest existing role.
+
+### PM answers to plan questions (30 November 2026)
+
+- **Q1 Contract timing:** yes. An account can be created before the signed contract is uploaded; it is flagged "Contract outstanding". Passport, right to work, tax document and CV are required at registration.
+- **Q2 Owner control:** any Management role (Owner, Restaurant Manager, Bar Manager, Head Chef) can grant or remove any role, including Owner. The last-active-manager guard stays.
+- **Q3 Retention:** approved as proposed in section 2.4 (passport and right to work 2 years, contract and tax document 6 years, CV 1 year after employment ends).
+- **Q4 Existing accounts:** every existing `manager` account, including the PM's, becomes Restaurant Manager.
+- **Landing page:** everyone lands on the same page; the features available there depend on the role.
+- **Pay rates (PM, 30 November 2026):** every role, including the four legacy roles, gets a new made-up but consistent rate instead of copying legacy rates. Hourly: Bar Commis £12.75, Bartender £13.50, Commis £12.75, Waiter £13.25, Supervisor £15.00, Kitchen Porter £12.75, Starters £14.00, Pizza £14.00, Pasta £14.50, Dessert £14.50, Mains/Pass £16.00. Fixed annual (Management): Bar Manager £36,000, Restaurant Manager £42,000, Head Chef £45,000, Owner £60,000. P1 stores the rates; P3 converts fixed salaries to an hourly cost for staffing forecasts and updates the staff-cost regression test, which will show changed figures.

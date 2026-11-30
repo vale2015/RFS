@@ -7,12 +7,14 @@ on:
       - supabase/migrations/**
       - supabase/schema_snapshot.sql
       - supabase/verify_access.sql
+      - supabase/verify_staff_registration.sql
   pull_request:
     paths:
       - .github/workflows/migration-replay.yml
       - supabase/migrations/**
       - supabase/schema_snapshot.sql
       - supabase/verify_access.sql
+      - supabase/verify_staff_registration.sql
   workflow_dispatch:
 
 permissions:
@@ -55,6 +57,16 @@ jobs:
         run: |
           set -eu
           for migration in supabase/migrations/*.sql; do
+            case "$migration" in
+              *20261130120000_*)
+                echo "Inserting synthetic legacy staff roles (live has them; an empty replay does not)"
+                psql -v ON_ERROR_STOP=1 <<'SQL'
+          INSERT INTO public.staff_roles (role_name, department, hourly_rate, standard_shift_hours)
+          VALUES ('Chef', 'Kitchen', 14, 8), ('Waiter', 'Floor', 12, 6),
+                 ('Bartender', 'Bar', 12.5, 6), ('Supervisor', 'Management', 16, 8);
+          SQL
+                ;;
+            esac
             echo "Applying $migration"
             psql -v ON_ERROR_STOP=1 -f "$migration"
           done
@@ -102,6 +114,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/verify_access.sql
       - name: Verify staff-chat draft invariants and private access
         run: psql -v ON_ERROR_STOP=1 -f supabase/verify_staff_chat_actions.sql
+      - name: Verify staff registration schema (#81)
+        run: psql -v ON_ERROR_STOP=1 -f supabase/verify_staff_registration.sql
       - name: Verify forecast snapshots cannot be rewritten
         run: |
           psql -v ON_ERROR_STOP=1 <<'SQL'

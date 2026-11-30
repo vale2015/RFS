@@ -56,10 +56,13 @@ PM requirements received 27 November 2026 (two Mi Notes pages), transcribed for 
 - **Management-only powers:** only the Management branch (Owner, Restaurant Manager, Bar Manager, Head Chef) can create or edit staff. Front of house and Kitchen roles, including Supervisor, cannot.
 - **Priority:** Must, but not to be started now.
 
-### Still open
+### PM decisions (30 November 2026)
 
-1. **"Right to work (if needed)":** what decides whether it is needed?
-2. **Tax number:** is it a typed field, an uploaded document, or both?
+- **Start:** #81 starts now, before #82.
+- **Right to work:** always required for every staff member (upload).
+- **Tax number:** captured as an uploaded document, not a typed field.
+- **Redirects:** the 27 November decision stands (all roles land on the same page for now; role-based access controls features).
+- **Plan answers:** contract may follow registration (flagged); any Management role can grant or remove any role including Owner; retention periods approved; existing manager accounts become Restaurant Manager. See the [#81 plan](../chatbot/STAFF_REGISTRATION_81_PLAN.md).
 
 ### Original questions
 
@@ -108,6 +111,10 @@ All fields in this section are mandatory (PM decision, 27 November 2026), includ
 - **Time and phone:** mandatory, because they are listed under Mandatory fields.
 - **Card details:** used for a **no-show charge**. The card must be saved through the payment provider for a later charge, not charged at booking.
 - **Priority:** Must, but not to be started now.
+
+### PM decisions (30 November 2026)
+
+- **Card details:** build booking creation without the card step for now; add it once a payment provider is chosen. Card details stay mandatory in the final product.
 
 ### Still open
 
