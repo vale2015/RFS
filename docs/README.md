@@ -57,6 +57,7 @@ This index stays at the top of `docs/`; all other files are grouped by topic bel
 - [RFS chatbot architecture](chatbot/RFS%20Chatbot%20Architecture%20Design.md) — protected API/model boundary and remaining safety work for #54–55.
 - [Staff registration and editing in RFS AI](chatbot/STAFF_MANAGEMENT_CHAT_WORKFLOW.md) — proposed delivery features and release gates for #54; the sidebar is not removed yet.
 - [#81 staff registration implementation plan](chatbot/STAFF_REGISTRATION_81_PLAN.md): proposed packages (DB, SEC, BE, FE, BOT, then DB seed) for the new 15-role staff structure, sensitive fields, private document storage and Management-only access. Plan only.
+- [#84 Personal Documents and Payslips plan](product/STAFF_DOCUMENTS_PAYSLIPS_84_PLAN.md): FULL-tier packages (shifts table, own-data endpoints and payslip PDFs, two sections, demo shifts).
 - [Staff conversation verification](chatbot/STAFF_CHAT_VERIFICATION_2026-11-19.md) — current #54 evidence, testing limits and remaining release checks.
 - [Model authentication diagnostics](chatbot/MODEL_AUTH_DIAGNOSTICS.md) — bounded server diagnostics, credential-format handling and the observed inference blocker.
 - [AI-assisted report explanations](chatbot/AI_REPORT_EXPLANATIONS.md) — separate off-by-default pilot and release gates for #52; it is not a report-page action.
