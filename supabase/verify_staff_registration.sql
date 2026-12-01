@@ -1,7 +1,8 @@
--- #81 P1 verification. Disposable replay database only (fixtures roll back).
+-- #81 P1 + P6 verification. Disposable replay database only (fixtures roll back).
 -- Replay precondition: staff_roles must hold the four legacy rows BEFORE
 -- 20261130120000 runs (live has them; an empty replay needs synthetic
 -- Chef/Kitchen, Waiter/Floor, Bartender/Bar, Supervisor/Management rows).
+-- Run it after 20261201120000 (contract): Chef is then Mains/Pass.
 -- The storage bucket check runs only where a storage schema exists.
 BEGIN;
 DO $$
@@ -37,7 +38,7 @@ BEGIN
         ('Kitchen', NULL, 'Dessert', 'staff'),
         ('Kitchen', NULL, 'Kitchen Porter', 'staff'),
         ('Kitchen', NULL, 'Pasta', 'staff'),
-        ('Kitchen', NULL, 'Chef', 'staff'),  -- becomes Mains/Pass in P6
+        ('Kitchen', NULL, 'Mains/Pass', 'staff'),  -- renamed from Chef by the P6 contract
         ('Management', NULL, 'Owner', 'manager'),
         ('Management', NULL, 'Restaurant Manager', 'manager'),
         ('Management', NULL, 'Bar Manager', 'manager'),
@@ -48,7 +49,7 @@ BEGIN
     IF n <> 15 THEN RAISE EXCEPTION 'Role organisation mismatch: % of 15 match', n; END IF;
     -- Legacy rows keep names/departments and gain exactly the four costing keys.
     IF (SELECT count(*) FROM public.staff_roles WHERE costing_key IS NOT NULL) <> 4
-       OR NOT EXISTS (SELECT 1 FROM public.staff_roles WHERE costing_key = 'kitchen_staff' AND role_name = 'Chef' AND department = 'Kitchen')
+       OR NOT EXISTS (SELECT 1 FROM public.staff_roles WHERE costing_key = 'kitchen_staff' AND role_name = 'Mains/Pass' AND department = 'Kitchen')
        OR NOT EXISTS (SELECT 1 FROM public.staff_roles WHERE costing_key = 'floor_staff' AND role_name = 'Waiter' AND department = 'Floor')
        OR NOT EXISTS (SELECT 1 FROM public.staff_roles WHERE costing_key = 'bar_staff' AND role_name = 'Bartender' AND department = 'Bar')
        OR NOT EXISTS (SELECT 1 FROM public.staff_roles WHERE costing_key = 'supervisor_staff' AND role_name = 'Supervisor' AND department = 'Management') THEN
@@ -75,7 +76,7 @@ BEGIN
         ('Supervisor', 'hourly', 15.00, NULL), ('Kitchen Porter', 'hourly', 12.75, NULL),
         ('Starters', 'hourly', 14.00, NULL), ('Pizza', 'hourly', 14.00, NULL),
         ('Pasta', 'hourly', 14.50, NULL), ('Dessert', 'hourly', 14.50, NULL),
-        ('Chef', 'hourly', 16.00, NULL),
+        ('Mains/Pass', 'hourly', 16.00, NULL),
         ('Bar Manager', 'fixed', 0, 36000), ('Restaurant Manager', 'fixed', 0, 42000),
         ('Head Chef', 'fixed', 0, 45000), ('Owner', 'fixed', 0, 60000)
     ) AS e(role_name, pay_type, hourly_rate, annual_salary)
@@ -91,6 +92,55 @@ BEGIN
         UPDATE public.staff_roles SET annual_salary = 1000 WHERE role_name = 'Waiter';
         RAISE EXCEPTION 'Expected hourly-with-salary rejection';
     EXCEPTION WHEN check_violation THEN NULL; END;
+
+    IF EXISTS (SELECT 1 FROM public.staff_roles WHERE role_name = 'Chef') THEN
+        RAISE EXCEPTION 'Legacy Chef role name still present after the contract step';
+    END IF;
+
+    -- P6 contract: access-level consistency between users.role and the job role.
+    IF (SELECT count(*) FROM pg_attribute WHERE attrelid = 'public.staff_roles'::regclass
+        AND attname IN ('branch', 'access_level') AND attnotnull) <> 2 THEN
+        RAISE EXCEPTION 'staff_roles.branch / access_level must be NOT NULL after the contract step';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'users_job_role_access_fk'
+                   AND conrelid = 'public.users'::regclass AND contype = 'f') THEN
+        RAISE EXCEPTION 'users_job_role_access_fk is missing';
+    END IF;
+    BEGIN
+        INSERT INTO public.staff_roles(role_name, department, hourly_rate, standard_shift_hours, branch, access_level)
+        VALUES ('Nullbranch', 'Kitchen', 1, 1, NULL, 'staff');
+        RAISE EXCEPTION 'Expected NOT NULL branch rejection';
+    EXCEPTION WHEN not_null_violation THEN NULL; END;
+    BEGIN
+        INSERT INTO public.staff_roles(role_name, department, hourly_rate, standard_shift_hours, branch, access_level)
+        VALUES ('Kitchen manager', 'Kitchen', 1, 1, 'Kitchen', 'manager');
+        RAISE EXCEPTION 'Expected manager-outside-Management rejection';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    SELECT id INTO role_id FROM public.staff_roles WHERE role_name = 'Waiter';
+    BEGIN
+        INSERT INTO public.users(full_name, email, password_hash, role, status, staff_role_id)
+        VALUES ('P6 mismatch', 'p6-mismatch@example.invalid', 'not-a-login', 'manager', 'active', role_id);
+        RAISE EXCEPTION 'Expected manager-with-Waiter rejection';
+    EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+    INSERT INTO public.users(full_name, email, password_hash, role, status, staff_role_id)
+    VALUES ('P6 waiter', 'p6-waiter@example.invalid', 'not-a-login', 'staff', 'active', role_id)
+    RETURNING id INTO other_user;
+    BEGIN
+        UPDATE public.users SET role = 'manager' WHERE id = other_user;
+        RAISE EXCEPTION 'Expected access escalation without a Management job role to fail';
+    EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+    BEGIN
+        UPDATE public.staff_roles SET access_level = 'supervisor' WHERE id = role_id;
+        RAISE EXCEPTION 'Expected access_level change under linked users to fail';
+    EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+    INSERT INTO public.staff_roles(role_name, department, hourly_rate, standard_shift_hours, branch, access_level)
+    VALUES ('P6 temporary', 'Management', 1, 1, 'Management', 'manager') RETURNING id INTO role_id;
+    UPDATE public.users SET staff_role_id = role_id, role = 'manager' WHERE id = other_user;
+    DELETE FROM public.staff_roles WHERE id = role_id;
+    IF NOT EXISTS (SELECT 1 FROM public.users WHERE id = other_user AND staff_role_id IS NULL AND role = 'manager') THEN
+        RAISE EXCEPTION 'Deleting a job role must clear staff_role_id only';
+    END IF;
+    DELETE FROM public.users WHERE id = other_user;
 
     -- Tables: RLS on, no client access, no policies.
     FOREACH n IN ARRAY ARRAY[1, 2] LOOP
@@ -294,3 +344,34 @@ WHERE d.state = 'pending'
                   WHERE a.id = d.chat_action_id AND a.state IN ('draft', 'review'));
 SELECT count(*) AS accounts_without_profile
 FROM public.users u WHERE NOT EXISTS (SELECT 1 FROM public.staff_profiles p WHERE p.user_id = u.id);
+-- Contract reports (P6): each should be 0 after Management completes the accounts.
+SELECT count(*) AS manager_accounts_without_management_role
+FROM public.users u WHERE u.role = 'manager' AND NOT EXISTS (
+    SELECT 1 FROM public.staff_roles r WHERE r.id = u.staff_role_id AND r.branch = 'Management');
+SELECT count(*) AS staff_accounts_without_job_role
+FROM public.users u WHERE u.staff_role_id IS NULL AND u.role <> 'manager';
+SELECT count(*) AS role_access_mismatches
+FROM public.users u JOIN public.staff_roles r ON r.id = u.staff_role_id WHERE r.access_level <> u.role;
+
+-- Pre-apply inventory for 20261201120000 (read-only; run on the target BEFORE
+-- applying the contract migration, after P1). Shows what the migration will do.
+-- (a) users by access level and current job role (NULL = none).
+SELECT u.role, u.staff_role_id, r.role_name, count(*) AS accounts
+FROM public.users u LEFT JOIN public.staff_roles r ON r.id = u.staff_role_id
+GROUP BY u.role, u.staff_role_id, r.role_name ORDER BY u.role, u.staff_role_id NULLS FIRST;
+-- (b) accounts the migration will remap (manager outside the Management branch;
+--     supervisor without a job role).
+SELECT u.id, u.role, u.staff_role_id AS current_role_id
+FROM public.users u
+WHERE (u.role = 'manager' AND NOT EXISTS (
+          SELECT 1 FROM public.staff_roles r WHERE r.id = u.staff_role_id AND r.branch = 'Management'))
+   OR (u.role = 'supervisor' AND u.staff_role_id IS NULL)
+ORDER BY u.id;
+-- (c) accounts that stay unmapped (staff with no job role): Management assigns them.
+SELECT u.id, u.role FROM public.users u
+WHERE u.role = 'staff' AND u.staff_role_id IS NULL ORDER BY u.id;
+-- (d) accounts that would abort the migration (non-manager, job role disagrees
+--     with access level): must be empty, otherwise a PM decision is needed.
+SELECT u.id, u.role, r.role_name, r.access_level
+FROM public.users u JOIN public.staff_roles r ON r.id = u.staff_role_id
+WHERE u.role <> 'manager' AND u.role <> r.access_level ORDER BY u.id;

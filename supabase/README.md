@@ -210,3 +210,87 @@ profile). The migration-replay workflow inserts those four synthetic rows
 before `20261130120000` and runs the script. Rollback
 SQL is in the header comments of both migrations; dropping the two new tables
 deletes their data.
+
+## #81 staff registration contract migration and local seed (P6, repository only)
+
+`20261201120000_staff_registration_81_contract.sql` is the contract step. It
+renames the legacy `Chef` role in place to `Mains/Pass` (id, `costing_key`,
+department, rate and shift hours are kept, so staff-cost and report figures do
+not change; only the role label does, and immutable historical forecast
+snapshots keep `Chef`). Per PM Q4 every `manager` account whose job role is not
+already a Management role becomes Restaurant Manager; a `supervisor` account
+with no job role becomes Supervisor; a `staff` account with no job role stays
+without one (nothing identifies it, so Management assigns it; the verify script
+reports the count). Each remapped account gets a `staff_account_audit` row
+(`staff_role_contract_81`, previous and new `staff_role_id` only).
+
+It then makes `staff_roles.branch` and `access_level` NOT NULL, allows manager
+access only in the Management branch, and adds the composite foreign key
+`users (staff_role_id, role) -> staff_roles (id, access_level)`, so system
+access can never disagree with the job role (PostgreSQL 15+ for
+`ON DELETE SET NULL (staff_role_id)`; live runs 17). The whole migration is one
+transaction and aborts with nothing applied when `staff_roles` is not the 15
+P1 rows, the kitchen costing row is not exactly one Chef or Mains/Pass, or a
+non-manager account's job role disagrees with its access level ("PM decision
+needed", with user ids). Locks: ACCESS EXCLUSIVE on `users` and `staff_roles`
+taken first with a 5 s `lock_timeout` (reads and writes wait for the short
+transaction; a timeout aborts with nothing applied). It is not re-runnable (the second run fails on the existing
+constraint). Rollback SQL is in its header and restores previous job roles from
+the audit rows. Before a live apply run the read-only pre-apply inventory at the end of
+[`verify_staff_registration.sql`](verify_staff_registration.sql) (users by role
+and `staff_role_id`, and the accounts that would stay unmapped) and compare it
+with the migration notices. Applying needs specific PM
+approval and follows the P1 migrations and the P2-P5 deployment.
+
+Replay and verify: the workflow inserts four synthetic accounts before this
+migration (a manager on Chef, a supervisor and a staff member without job
+roles, a waiter), checks the mapping, runs
+[`verify_staff_registration.sql`](verify_staff_registration.sql) (now P1 and P6:
+Mains/Pass, NOT NULL, access-level foreign key, escalation and role-deletion
+cases, three contract reports) and seeds twice. `schema_snapshot.sql` lists the
+same 20 tables; its fingerprint changes with the new constraints (PGlite replay
+with the synthetic data: `82710ddf29bb39dc5d265d1e851cc860`; compare against
+a PostgreSQL replay, not live, until applied).
+
+### Local fictitious seed
+
+[`seed/staff_81_fictitious.sql`](seed/staff_81_fictitious.sql) and
+[`seed/load_staff_81_fictitious.py`](seed/load_staff_81_fictitious.py) create 15
+fictitious employees, one per job role: `staff81.NN@example.invalid`, passports
+`TEST0000NN`, invented addresses (postcode ZZ99 9ZZ), complete profiles with the
+PM pay rates, and 74 generated PDFs marked FICTITIOUS SAMPLE (five document
+types each; employee 09 has no contract, to show "Contract outstanding"). PDFs
+are written to the git-ignored `.local/staff_81_samples/`; the database stores
+metadata only and no bucket is touched. Accounts are `inactive` with an
+unusable password hash. Setting `RFS_SEED_LOCAL_PASSWORD` (12+ characters,
+local only, never stored) makes them active for role testing; rerunning without
+it returns them to inactive.
+
+```
+python supabase/seed/load_staff_81_fictitious.py --port 54322 --dbname postgres --user postgres
+```
+
+The loader accepts no database URL or connection string. It always connects to
+`127.0.0.1` with `host` passed to psycopg2 as a keyword (never a DSN), after
+deleting every `PG*` variable from its environment so libpq cannot be redirected;
+`DATABASE_URL` is ignored. `--port` must be 1-65535 and `--dbname` and `--user`
+must match `[A-Za-z0-9_]{1,63}`. A local role password, if any, is read from
+`RFS_LOCAL_SEED_DB_PASSWORD`. Invalid options exit with a clean refusal. The SQL
+refuses on its own unless the loader set `app.seed81_local`, or when users with
+other email domains exist (override with `--allow-existing-users` for a local
+development copy only). Reaching another database through a local tunnel or port
+forward is outside what the loader can detect, so do not forward a remote
+database to the local port. The CI replay seeds its throwaway database with
+`psql` and the same guard settings, not with the loader. Rerunning is
+idempotent. Seeding the live project is a separate release gate that needs
+specific PM approval; this seed must not be used for it. Remove the data by
+deleting the fictitious users' rows in `staff_documents` and `staff_profiles`
+first, then the users.
+
+Apply note (coordinator decision): a manager who already holds a Management job
+role (Owner, Head Chef, Bar Manager or Restaurant Manager) keeps it. Those new
+roles exist only after the P1 migration, which is not live yet, so PM Q4 (every
+existing manager becomes Restaurant Manager) still covers every live manager
+account. If P1 is applied and someone is assigned a Management role first, that
+assignment is preserved, not overwritten; the audit rows list only accounts the
+migration actually changed.
