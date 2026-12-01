@@ -117,31 +117,37 @@ def _written_field_names(values):
     return sorted(set(values) & events.PROFILE_FIELD_NAMES)
 
 
+def create_in_transaction(db, values, actor_id, action_id=None):
+    """Create the account, profile and audit rows inside the caller's transaction; returns the user id."""
+    _lock_manager_membership(db)
+    actor = _authorize(db, actor_id, MANAGE_STAFF_ACCOUNTS)
+    role, access = _job_role(db, values["staff_role_id"])
+    profile = {key: values.get(key) for key in PROFILE_COLUMNS}
+    check_profile_consistency(profile, role)
+    _authorize_assignment(actor, db, access, STATUS_INVITED, role)
+    try:
+        user_id = db.execute(text("""INSERT INTO public.users(full_name,email,password_hash,role,status,staff_role_id,
+            invited_by,invited_at,activated_at,session_version,updated_at)
+            VALUES(:name,:email,:password,:role,'invited',:staff_role,:actor,now(),NULL,1,now()) RETURNING id"""),
+            {"name": _full_name(profile), "email": values["email"],
+             "password": generate_password_hash(values["password"]), "role": access,
+             "staff_role": role["id"], "actor": actor_id}).first()[0]
+    except IntegrityError as error:
+        raise DuplicateStaff("An account already uses this email address.") from error
+    db.execute(text("""INSERT INTO public.staff_profiles(user_id,""" + ",".join(PROFILE_COLUMNS) +
+                    """,created_by,updated_by) VALUES(:user_id,""" + ",".join(":" + c for c in PROFILE_COLUMNS) +
+                    """,:actor,:actor)"""), {**profile, "user_id": user_id, "actor": actor_id})
+    _audit(db, actor_id, user_id, "staff_registered", {"chat_action_id": str(action_id)} if action_id else None)
+    _audit_event(db, actor_id, user_id, events.STAFF_PROFILE_CREATED,
+                 fields=_written_field_names({**profile, "email": 1, "staff_role_id": 1}), chat_action_id=action_id)
+    return user_id
+
+
 def create_staff_with_profile(values, actor_id):
     """Create the account, its profile and audit rows in one transaction."""
     with SessionLocal() as db:
         try:
-            _lock_manager_membership(db)
-            actor = _authorize(db, actor_id, MANAGE_STAFF_ACCOUNTS)
-            role, access = _job_role(db, values["staff_role_id"])
-            profile = {key: values.get(key) for key in PROFILE_COLUMNS}
-            check_profile_consistency(profile, role)
-            _authorize_assignment(actor, db, access, STATUS_INVITED, role)
-            try:
-                user_id = db.execute(text("""INSERT INTO public.users(full_name,email,password_hash,role,status,staff_role_id,
-                    invited_by,invited_at,activated_at,session_version,updated_at)
-                    VALUES(:name,:email,:password,:role,'invited',:staff_role,:actor,now(),NULL,1,now()) RETURNING id"""),
-                    {"name": _full_name(profile), "email": values["email"],
-                     "password": generate_password_hash(values["password"]), "role": access,
-                     "staff_role": role["id"], "actor": actor_id}).first()[0]
-            except IntegrityError as error:
-                raise DuplicateStaff("An account already uses this email address.") from error
-            db.execute(text("""INSERT INTO public.staff_profiles(user_id,""" + ",".join(PROFILE_COLUMNS) +
-                            """,created_by,updated_by) VALUES(:user_id,""" + ",".join(":" + c for c in PROFILE_COLUMNS) +
-                            """,:actor,:actor)"""), {**profile, "user_id": user_id, "actor": actor_id})
-            _audit(db, actor_id, user_id, "staff_registered")
-            _audit_event(db, actor_id, user_id, events.STAFF_PROFILE_CREATED,
-                         fields=_written_field_names({**profile, "email": 1, "staff_role_id": 1}))
+            user_id = create_in_transaction(db, values, actor_id)
             result = _detail(db, user_id)
             db.commit()
             return {"staff": result}
@@ -166,39 +172,47 @@ def _write_user(db, user_id, name, role, access):
                {"name": name, "staff_role": role["id"], "role": access, "id": user_id})
 
 
+def update_in_transaction(db, user_id, values, version, actor_id, action_id=None):
+    """Apply a partial edit inside the caller's transaction; returns the changed field names (empty: no write)."""
+    _lock_manager_membership(db)
+    actor = _authorize(db, actor_id, MANAGE_STAFF_ACCOUNTS)
+    user = _lock_user_for_edit(db, user_id, version)
+    current = db.execute(text(_SELECT_PROFILE + " FOR UPDATE"), {"id": user_id}).mappings().first()
+    if not current:
+        raise StaffConflict("Complete this account's profile before editing it.")
+    end_date = current["employment_end_date"]
+    current = {key: current[key] for key in PROFILE_COLUMNS}
+    merged = {**current, **{key: values[key] for key in PROFILE_COLUMNS if key in values}}
+    role, access = _job_role(db, values.get("staff_role_id", user["staff_role_id"]))
+    check_profile_consistency({**merged, "employment_end_date": end_date}, role)
+    _authorize_assignment(actor, db, user["role"], user["status"], role)
+    changed = changed_field_names(current, merged)
+    if role["id"] != user["staff_role_id"]:
+        changed.append("staff_role_id")
+    if not changed:
+        return []
+    if set(changed) & {"given_name", "family_name"}:
+        changed.append("full_name")
+    if set(changed) - {"staff_role_id", "full_name"}:
+        assignments = ",".join(f"{c}=:{c}" for c in PROFILE_COLUMNS if merged[c] != current[c])
+        db.execute(text(f"UPDATE public.staff_profiles SET {assignments},updated_by=:actor,updated_at=now() WHERE user_id=:id"),
+                   {**{c: merged[c] for c in PROFILE_COLUMNS if merged[c] != current[c]}, "actor": actor_id, "id": user_id})
+    _write_user(db, user_id, _full_name(merged), role, access)
+    _audit_event(db, actor_id, user_id, events.STAFF_PROFILE_UPDATED, fields=_written_field_names(changed),
+                 chat_action_id=action_id)
+    return changed
+
+
 def update_staff_profile(user_id, values, version, actor_id):
     """Apply a partial edit; the whole merged profile is re-validated."""
     with SessionLocal() as db:
         try:
-            _lock_manager_membership(db)
-            actor = _authorize(db, actor_id, MANAGE_STAFF_ACCOUNTS)
-            user = _lock_user_for_edit(db, user_id, version)
-            current = db.execute(text(_SELECT_PROFILE + " FOR UPDATE"), {"id": user_id}).mappings().first()
-            if not current:
-                raise StaffConflict("Complete this account's profile before editing it.")
-            end_date = current["employment_end_date"]
-            current = {key: current[key] for key in PROFILE_COLUMNS}
-            merged = {**current, **{key: values[key] for key in PROFILE_COLUMNS if key in values}}
-            role, access = _job_role(db, values.get("staff_role_id", user["staff_role_id"]))
-            check_profile_consistency({**merged, "employment_end_date": end_date}, role)
-            _authorize_assignment(actor, db, user["role"], user["status"], role)
-            changed = changed_field_names(current, merged)
-            if role["id"] != user["staff_role_id"]:
-                changed.append("staff_role_id")
-            if not changed:
-                result = _detail(db, user_id)
-                db.rollback()
-                return {"staff": result}
-            if set(changed) & {"given_name", "family_name"}:
-                changed.append("full_name")
-            if set(changed) - {"staff_role_id", "full_name"}:
-                assignments = ",".join(f"{c}=:{c}" for c in PROFILE_COLUMNS if merged[c] != current[c])
-                db.execute(text(f"UPDATE public.staff_profiles SET {assignments},updated_by=:actor,updated_at=now() WHERE user_id=:id"),
-                           {**{c: merged[c] for c in PROFILE_COLUMNS if merged[c] != current[c]}, "actor": actor_id, "id": user_id})
-            _write_user(db, user_id, _full_name(merged), role, access)
-            _audit_event(db, actor_id, user_id, events.STAFF_PROFILE_UPDATED, fields=_written_field_names(changed))
+            changed = update_in_transaction(db, user_id, values, version, actor_id)
             result = _detail(db, user_id)
-            db.commit()
+            if changed:
+                db.commit()
+            else:
+                db.rollback()
             return {"staff": result}
         except Exception:
             db.rollback()

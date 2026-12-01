@@ -17,8 +17,10 @@ export function validChatbotContext(value) {
   if (date != null && !validDate(date)) return null;
   if (days != null && ![7, 10].includes(days)) return null;
   if (id != null && (!Number.isInteger(id) || id < 1 || id > 999999999)) return null;
-  if (Object.keys(value).some((key) => !["last_report_date", "last_report_days", "last_report_id"].includes(key))) return null;
-  return { last_report_date: date || null, last_report_days: days || 7, last_report_id: id || null };
+  if (Object.keys(value).some((key) => !["last_report_date", "last_report_days", "last_report_id", "staff_draft"].includes(key))) return null;
+  // #81 P5: advisory flag that a staff draft is active; it must be a strict boolean.
+  if (Object.hasOwn(value, "staff_draft") && typeof value.staff_draft !== "boolean") return null;
+  return { last_report_date: date || null, last_report_days: days || 7, last_report_id: id || null, ...(value.staff_draft === true ? { staff_draft: true } : {}) };
 }
 
 export function classifyChatbotMessage(message, context = null) {

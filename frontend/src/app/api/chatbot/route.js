@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { verifyChatbotManager } from "@/lib/chatbot-access.mjs";
 import { classifyChatbotMessage, chatbotReadTarget, summarizeChatbotResult, validChatbotContext } from "@/lib/chatbot-read.mjs";
+import { detectSensitiveInput, SENSITIVE_INPUT_CATEGORY, SENSITIVE_INPUT_REPLY } from "@/lib/sensitive-input.mjs";
 import { classifyWithCloudflare, cloudflareModelAvailable, taskSignals, modelFailureDiagnostics } from "@/lib/chatbot-model.mjs";
 
 function reply(body, status) {
@@ -66,6 +67,12 @@ export async function POST(request) {
   }
   const context = body.context == null ? null : validChatbotContext(body.context);
   if (body.context != null && !context) return reply({ error: "Invalid conversation context." }, 400);
+
+  // #81 P5 guard: personal values in free text stop here, before classification, the AI model, the staff
+  // search or any backend call. The reply never echoes the message and nothing is logged.
+  if (detectSensitiveInput(body.message, { staffDraft: context?.staff_draft === true })) {
+    return reply({ text: SENSITIVE_INPUT_REPLY, category: SENSITIVE_INPUT_CATEGORY, workspace: "staff" }, 200);
+  }
 
   let intent = classifyChatbotMessage(body.message, context);
   if (intent.error) return reply({ error: intent.error }, 400);

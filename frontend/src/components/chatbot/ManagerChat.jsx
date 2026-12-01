@@ -5,6 +5,7 @@ import Image from "next/image";
 import DatePicker from "react-datepicker";
 import StaffConversation from "./StaffConversation";
 import { staffCommand } from "@/lib/chatbot-staff.mjs";
+import { detectSensitiveInput, SENSITIVE_INPUT_CATEGORY, SENSITIVE_INPUT_REPLY } from "@/lib/sensitive-input.mjs";
 import StaffManagement from "@/components/staff/StaffManagement";
 import useSession from "@/hooks/useSession";
 import { downloadManagementReport, downloadSavedReport } from "@/lib/report-download";
@@ -39,6 +40,10 @@ export default function ManagerChat() {
   const [messages, setMessages] = useState([{ role: "assistant", text: GREETING }]);
   const [staffFlow, setStaffFlow] = useState(null);
   const [staffBusy, setStaffBusy] = useState(false);
+  const [staffDraft, setStaffDraft] = useState(false);
+  // Sticky for the conversation: once staff management is opened, date-of-birth and postcode patterns stay active
+  // for every later free-text message (the composer is hidden during a draft, so the draft flag alone never applied).
+  const [staffEngaged, setStaffEngaged] = useState(false);
   const staffRef = useRef(null);
   const [staffWorkspace, setStaffWorkspace] = useState(false);
   const [staffSearch, setStaffSearch] = useState("");
@@ -57,6 +62,8 @@ export default function ManagerChat() {
   const resetConversation = useCallback(async () => {
     try { await staffRef.current?.cancel(); } catch { setError("The staff draft could not be cancelled. Please try again before starting a new chat."); return; }
     setStaffFlow(null);
+    setStaffDraft(false);
+    setStaffEngaged(false);
     setMessages([{ role: "assistant", text: GREETING }]);
     setReportContext(null);
     setPendingReport(null);
@@ -74,6 +81,7 @@ export default function ManagerChat() {
 
   const exitStaffFlow = useCallback(() => {
     setStaffFlow(null);
+    setStaffDraft(false);
     window.requestAnimationFrame(() => inputRef.current?.focus());
   }, []);
 
@@ -118,6 +126,10 @@ export default function ManagerChat() {
   }, [open, close]);
 
   useEffect(() => {
+    if (staffFlow || staffWorkspace || staffDraft) setStaffEngaged(true);
+  }, [staffFlow, staffWorkspace, staffDraft]);
+
+  useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
   }, [messages, staffWorkspace]);
 
@@ -130,17 +142,25 @@ export default function ManagerChat() {
     let focusCalendar = false;
     setInput("");
     setError("");
+    // #81 P5: personal values never enter the transcript, the request or the model. Blocked here and again on the server.
+    const staffContext = staffDraft || staffEngaged;
+    if (detectSensitiveInput(message, { staffDraft: staffContext })) { append("assistant", SENSITIVE_INPUT_REPLY); return; }
     append("user", message);
     setLoading(true);
     try {
       const response = await fetch("/api/chatbot", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: requestMessage, ...(reportContext ? { context: reportContext } : {}) }),
+        body: JSON.stringify({ message: requestMessage, ...(reportContext || staffContext ? { context: { ...(reportContext || {}), ...(staffContext ? { staff_draft: true } : {}) } } : {}) }),
         cache: "no-store",
       });
       const body = await response.json().catch(() => null);
       if (!response.ok) throw new Error(body?.error || "I could not complete that request.");
+      if (body.category === SENSITIVE_INPUT_CATEGORY) {
+        // The blocked message is dropped from the visible history; only the fixed notice is shown.
+        setMessages((current) => [...(current[current.length - 1]?.role === "user" ? current.slice(0, -1) : current), { role: "assistant", text: body.text || SENSITIVE_INPUT_REPLY }]);
+        return;
+      }
       if (body.reset === true) {
         await resetConversation();
         return;
@@ -240,7 +260,7 @@ export default function ManagerChat() {
                 calendarClassName="custom-datepicker manager-chat-calendar"
               />
             </div>}
-            {staffFlow && <StaffConversation key={user.id} ref={staffRef} command={staffFlow} actorId={user.id} onBusyChange={setStaffBusy} onExit={exitStaffFlow} onOtherControls={() => { setStaffFlow(null); setStaffWorkspace(true); }} />}
+            {staffFlow && <StaffConversation key={user.id} ref={staffRef} command={staffFlow} actorId={user.id} onBusyChange={setStaffBusy} onDraftChange={setStaffDraft} onExit={exitStaffFlow} onOtherControls={() => { setStaffFlow(null); setStaffWorkspace(true); }} />}
             {staffWorkspace && <div className="manager-chat-workspace"><StaffManagement initialSearch={staffSearch} /></div>}
           </div>
           {!staffFlow && <form className="manager-chat-composer" onSubmit={submit}>

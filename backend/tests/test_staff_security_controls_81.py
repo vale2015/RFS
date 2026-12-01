@@ -130,9 +130,9 @@ def test_last_active_manager_guard_still_applies(count):
 def test_staff_service_keeps_last_manager_guards():
     import inspect
     from app.services import staff_service
-    source = inspect.getsource(staff_service)
-    assert "The last active manager cannot be demoted." in source
-    assert "The last active manager cannot be suspended or deactivated." in source
+    # #81 P5: demotion is guarded by authorize_role_assignment (used by create/edit); status changes stay here.
+    assert "The last active manager cannot be demoted." in inspect.getsource(ps)
+    assert "The last active manager cannot be suspended or deactivated." in inspect.getsource(staff_service)
 
 
 # ---- synthetic files ---------------------------------------------------
@@ -682,7 +682,7 @@ def _multipart(size, token="manager", path=UPLOAD_PATH, client=None, method="pos
 def test_upload_limit_constants():
     assert rv.MAX_REQUEST_BODY_BYTES == 1024 * 1024
     assert rv.MAX_DOCUMENT_UPLOAD_BODY_BYTES < int(4.5 * 1024 * 1024)
-    assert rv.DOCUMENT_UPLOAD_ENDPOINTS == frozenset({"staff.upload_staff_document"})
+    assert rv.DOCUMENT_UPLOAD_ENDPOINTS == frozenset({"staff.upload_staff_document", "staff.chat_upload_document"})
 
 
 def test_exemption_matches_only_multipart_post_to_the_upload_endpoint():
@@ -697,7 +697,7 @@ def test_exemption_matches_only_multipart_post_to_the_upload_endpoint():
 def test_no_existing_route_receives_the_upload_limit():
     app = create_app()
     exempt = {rule.endpoint for rule in app.url_map.iter_rules()} & rv.DOCUMENT_UPLOAD_ENDPOINTS
-    assert exempt <= {"staff.upload_staff_document"}
+    assert exempt == {"staff.upload_staff_document", "staff.chat_upload_document"}
 
 
 def test_upload_route_accepts_a_three_megabyte_file(upload_app):

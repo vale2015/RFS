@@ -4,6 +4,7 @@ Synthetic data only. The database is an in-memory fake with snapshot
 rollback; the storage bucket is a fake client. No real credential or record.
 """
 import copy
+import inspect
 import json
 from datetime import date, datetime, timezone
 from decimal import Decimal
@@ -390,6 +391,29 @@ def test_duplicate_email_is_reported_and_writes_nothing(state, db):
     with pytest.raises(staff_service.DuplicateStaff):
         _create(email="owner@example.invalid")
     assert not state.profiles and db["last"].commits == 0
+
+
+def test_invite_staff_uses_the_profile_flow_and_never_application_role(state, db, monkeypatch):
+    monkeypatch.setattr(staff_service, "create_account_token", lambda *_a, **_k: ("RAW-TOKEN", "2026-12-02T00:00:00+00:00"))
+    values = pv.validate_staff_creation(_payload(), today=date(2026, 12, 1))
+    values.pop("password")  # the invitation carries no password
+    result = staff_service.invite_staff({**values, "application_role": "manager"}, 1)
+    uid = result["staff"]["id"]
+    assert state.users[uid]["role"] == "staff" and state.users[uid]["status"] == "invited"  # derived, not supplied
+    assert state.profiles[uid]["passport_number"] == PASSPORT
+    assert result["activation_link"].endswith("/activate-account?token=RAW-TOKEN")
+    code = [line for line in inspect.getsource(staff_service.invite_staff).splitlines() if not line.strip().startswith("#")]
+    assert "values[\"application_role\"]" not in "\n".join(code)
+    assert PASSPORT not in json.dumps(state.audit)
+    assert [a["action"] for a in state.audit] == ["staff_registered", "staff_profile_created"]  # no extra invitation event
+
+
+def test_invite_staff_rejects_an_unauthorised_actor_and_writes_nothing(state, db, monkeypatch):
+    monkeypatch.setattr(staff_service, "create_account_token", lambda *_a, **_k: ("RAW-TOKEN", None))
+    values = pv.validate_staff_creation(_payload(), today=date(2026, 12, 1))
+    with pytest.raises(profiles.StaffForbidden):
+        staff_service.invite_staff(values, 2)
+    assert not state.profiles and len(state.users) == 3 and db["last"].commits == 0
 
 
 def test_unknown_or_inconsistent_job_role_is_rejected(state, db):

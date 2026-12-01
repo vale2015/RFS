@@ -238,6 +238,38 @@ def validate_staff_creation(data, *, today=None):
     return values
 
 
+def validate_registration_draft(data, *, today=None):
+    """#81 P5: the chat registration draft (no password): every mandatory field, email and job role."""
+    data = data or {}
+    values, errors = normalize_profile_fields(data, today=today)
+    _require_all(data, errors, REQUIRED_PROFILE_FIELDS)
+    raw_email = data.get("email")
+    email = raw_email.strip().lower() if isinstance(raw_email, str) else ""
+    if len(email) > MAX_EMAIL_LENGTH or not EMAIL_RE.fullmatch(email):
+        errors["email"] = "Enter a valid email address."
+    values["staff_role_id"], role_error = _staff_role_id(data.get("staff_role_id"))
+    if role_error:
+        errors["staff_role_id"] = role_error
+    if errors:
+        raise StaffValidationError(errors)
+    values["email"] = email
+    values.setdefault("country", "GB")
+    return values
+
+
+def validate_edit_draft(data, *, today=None):
+    """#81 P5: the chat edit draft; any subset of the profile fields and the job role (may be empty)."""
+    data = data or {}
+    values, errors = normalize_profile_fields(data, today=today)
+    if "staff_role_id" in data:
+        values["staff_role_id"], role_error = _staff_role_id(data["staff_role_id"])
+        if role_error:
+            errors["staff_role_id"] = role_error
+    if errors:
+        raise StaffValidationError(errors)
+    return values
+
+
 def validate_profile_completion(data, *, today=None):
     """Complete the profile of an existing account: all mandatory fields."""
     data = data or {}

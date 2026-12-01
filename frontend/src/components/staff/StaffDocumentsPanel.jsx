@@ -10,9 +10,10 @@ const date = (value) => (value ? new Date(value).toLocaleDateString("en-GB") : "
  * - With `userId`: lists stored documents, uploads or replaces one file per type and downloads through a
  *   60-second signed URL. `documentsApi` supplies list, upload and signedUrl.
  * - Without `userId` (registration form): collects one chosen file per type in `files` via `onFilesChange`.
+ * - `allowDownload={false}` hides Download (the chat draft holds pending files that have no download until the account exists).
  * It renders nothing for a user without the manage_staff_documents permission.
  */
-export default function StaffDocumentsPanel({ userId = null, canManage = false, accountStatus = "", documentsApi, files = {}, onFilesChange, onActivated, errors = {} }) {
+export default function StaffDocumentsPanel({ userId = null, canManage = false, accountStatus = "", documentsApi, files = {}, onFilesChange, onActivated, errors = {}, allowDownload = true }) {
   const live = userId != null;
   const [documents, setDocuments] = useState([]);
   const [loading, setLoading] = useState(live);
@@ -87,7 +88,7 @@ export default function StaffDocumentsPanel({ userId = null, canManage = false, 
             <label className="staff-file-label" htmlFor={inputId}><span>{stored ? `Replace ${doc.label}` : `Upload ${doc.label}`}</span>
               <input id={inputId} type="file" accept={DOCUMENT_ACCEPT} disabled={Boolean(busyType)} aria-invalid={Boolean(message)} aria-describedby={message ? `${inputId}-error` : undefined}
                 onChange={(event) => { choose(doc.type, event.target.files?.[0]); event.target.value = ""; }} /></label>
-            {stored && <button type="button" onClick={() => download(stored)} disabled={Boolean(busyType)} aria-label={`Download ${doc.label}`}>Download</button>}
+            {stored && allowDownload && <button type="button" onClick={() => download(stored)} disabled={Boolean(busyType)} aria-label={`Download ${doc.label}`}>Download</button>}
           </div>
           {busyType === doc.type && <p role="status">Working…</p>}
           {message && <p id={`${inputId}-error`} role="alert" className="staff-field-error">{message}</p>}

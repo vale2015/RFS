@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { staffCommand, nextStaffField } from "./chatbot-staff.mjs";
+import { editableSteps, nextStaffField, snapshotRows, staffCommand, STAFF_FIELDS, STAFF_STEPS } from "./chatbot-staff.mjs";
 import { classifyChatbotMessage } from "./chatbot-read.mjs";
 
 test("staff workflow intercepts clear account requests without stealing report or booking requests", () => {
@@ -63,8 +63,20 @@ test("punctuated, contracted and mixed account requests enter private clarificat
   }
 });
 
-test("registration prompts only for missing authoritative draft fields", () => {
-  assert.equal(nextStaffField({ kind: "register", draft: { full_name: "Alex", email: "a@b.test", application_role: "manager", staff_role_id: null } }), null);
-  assert.equal(nextStaffField({ kind: "register", draft: { full_name: "Alex" } }), "email");
+test("registration prompts for each missing structured field in order; edits never prompt", () => {
+  assert.equal(nextStaffField({ kind: "register", draft: {} }), "email");
+  assert.equal(nextStaffField({ kind: "register", draft: { email: "a@b.test" } }), "given_name");
+  const all = Object.fromEntries(STAFF_STEPS.map((step) => [step.key, "x"]));
+  assert.equal(nextStaffField({ kind: "register", draft: all }), null);
+  assert.equal(nextStaffField({ kind: "register", draft: { ...all, address_line2: null } }), null);
+  assert.equal(nextStaffField({ kind: "register", draft: { ...all, staff_role_id: undefined } }), null);
   assert.equal(nextStaffField({ kind: "edit", draft: {} }), null);
+  assert.ok(!Object.hasOwn(STAFF_FIELDS, "application_role") && !Object.hasOwn(STAFF_FIELDS, "full_name"));
+  assert.equal(editableSteps("edit").some((step) => step.key === "email"), false);
+});
+
+test("snapshot rows show server-masked values only and never invent sensitive data", () => {
+  const rows = Object.fromEntries(snapshotRows({ given_name: "Ann", passport_number: "****345", staff_role_id: 3, status: "invited", salary_type: "fixed" }, [{ id: 3, role_name: "Waiter" }]));
+  assert.deepEqual(rows, { "Given name": "Ann", Passport: "****345", "Job role": "Waiter", Status: "Pending until documents are stored", "Salary type": "Fixed annual" });
+  assert.deepEqual(snapshotRows(null), []);
 });

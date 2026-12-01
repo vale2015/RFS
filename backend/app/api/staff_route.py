@@ -3,7 +3,7 @@ from app.controllers.staff_controller import list_controller,roles_controller,de
 from app.controllers.staff_profile_controller import complete_profile_controller,sensitive_view_controller,documents_controller,document_url_controller,upload_controller
 from app.middleware.authorization_middleware import require_permission
 from app.services.permission_service import MANAGE_STAFF_ACCOUNTS,MANAGE_STAFF_DOCUMENTS,VIEW_STAFF_SENSITIVE_DATA
-from app.controllers.staff_chat_controller import lookup_controller,current_controller,create_controller,detail_controller as chat_detail_controller,patch_controller,review_controller,confirm_controller,cancel_controller,model_budget_controller
+from app.controllers.staff_chat_controller import lookup_controller,current_controller,create_controller,detail_controller as chat_detail_controller,patch_controller,review_controller,confirm_controller,cancel_controller,model_budget_controller,upload_document_controller
 staff_bp=Blueprint("staff",__name__)
 @staff_bp.get("/")
 @require_permission(MANAGE_STAFF_ACCOUNTS)
@@ -66,6 +66,10 @@ def chat_confirm(action_id):return confirm_controller(action_id)
 @staff_bp.delete("/chat-actions/<uuid:action_id>")
 @require_permission(MANAGE_STAFF_ACCOUNTS)
 def chat_cancel(action_id):return cancel_controller(action_id)
+# Allowlisted in request_validation.DOCUMENT_UPLOAD_ENDPOINTS for the 4 MB upload limit.
+@staff_bp.post("/chat-actions/<uuid:action_id>/documents")
+@require_permission(MANAGE_STAFF_DOCUMENTS)
+def chat_upload_document(action_id):return upload_document_controller(action_id)
 @staff_bp.post("/chat-model-budget")
 @require_permission(MANAGE_STAFF_ACCOUNTS)
 def chat_model_budget():return model_budget_controller()

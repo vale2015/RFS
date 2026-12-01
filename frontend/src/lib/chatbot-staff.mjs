@@ -59,8 +59,67 @@ export function staffCommand(text) {
   return null;
 }
 
-export const STAFF_FIELDS = { full_name: "Full name", email: "Email", application_role: "Application access", staff_role_id: "Restaurant role" };
+
+// #81 P5: the structured steps of chat registration and edit. Every value is collected in a secure field and
+// sent to the staff service; none of it enters the chat transcript or reaches the AI model.
+// Rules mirror backend/app/services/staff_profile_validation.py; the server stays authoritative.
+
+const text = (key, label, extra = {}) => ({ key, label, kind: "text", maxLength: 200, ...extra });
+
+export const STAFF_STEPS = [
+  { key: "email", label: "Email", kind: "email", maxLength: 254, registerOnly: true },
+  text("given_name", "Given name", { maxLength: 100 }),
+  text("family_name", "Family name", { maxLength: 100 }),
+  { key: "staff_role_id", label: "Job role", kind: "role" },
+  text("date_of_birth", "Date of birth", { kind: "date", maxLength: 10, hint: "Use the format YYYY-MM-DD.", sensitive: true }),
+  text("passport_number", "Passport number", { maxLength: 24, hint: "5 to 20 letters and digits.", sensitive: true }),
+  text("address_line1", "Address line 1", { sensitive: true }),
+  text("address_line2", "Address line 2 (optional)", { optional: true, sensitive: true }),
+  text("city", "Town or city", { maxLength: 100, sensitive: true }),
+  text("postcode", "Postcode", { maxLength: 20, sensitive: true }),
+  text("country", "Country code (optional)", { optional: true, maxLength: 2, hint: "A 2-letter code. Leave it out for GB." }),
+  text("start_date", "Start date", { kind: "date", maxLength: 10, hint: "Use the format YYYY-MM-DD." }),
+  { key: "salary_type", label: "Salary type", kind: "choice", options: [["hourly", "Hourly"], ["fixed", "Fixed annual"]] },
+  text("salary_amount", "Salary amount", { kind: "amount", maxLength: 12, hint: "The hourly rate or the annual salary, with at most 2 decimals.", sensitive: true }),
+  text("probation_months", "Probation (months)", { kind: "number", maxLength: 2, hint: "Whole months from 0 to 12." }),
+];
+
+export const STAFF_FIELDS = Object.fromEntries(STAFF_STEPS.map((step) => [step.key, step.label.replace(/ \(optional\)$/, "")]));
+export const stepFor = (key) => STAFF_STEPS.find((step) => step.key === key) || null;
+export const editableSteps = (kind) => STAFF_STEPS.filter((step) => kind === "register" || !step.registerOnly);
+
+// The next mandatory field a registration still needs; optional fields count as answered once saved
+// (an explicit skip saves an empty value). Edits never prompt: the manager chooses what to change.
 export function nextStaffField(action) {
-  if (action.kind !== "register") return null;
-  return Object.keys(STAFF_FIELDS).find((key) => !Object.hasOwn(action.draft || {}, key) || (key !== "staff_role_id" && !action.draft[key])) || null;
+  if (action?.kind !== "register") return null;
+  const draft = action.draft || {};
+  return STAFF_STEPS.find((step) => !Object.hasOwn(draft, step.key))?.key || null;
+}
+
+const DOCUMENT_LABELS = { passport: "Passport", right_to_work: "Right to work", tax_number: "Tax document", cv: "CV", employment_contract: "Signed contract" };
+export const documentLabel = (type) => DOCUMENT_LABELS[type] || type;
+
+const ACCESS = { staff: "Staff", supervisor: "Supervisor", manager: "Management" };
+const SALARY = { hourly: "Hourly", fixed: "Fixed annual" };
+const ROWS = [
+  ["id", "Account"], ["full_name", "Name"], ["given_name", "Given name"], ["family_name", "Family name"], ["email", "Email"],
+  ["staff_role_name", "Job role"], ["role", "System access"], ["date_of_birth", "Date of birth"], ["passport_number", "Passport"],
+  ["address_line1", "Address line 1"], ["address_line2", "Address line 2"], ["city", "Town or city"], ["postcode", "Postcode"],
+  ["country", "Country"], ["start_date", "Start date"], ["salary_type", "Salary type"], ["salary_amount", "Salary amount"],
+  ["probation_months", "Probation (months)"], ["status", "Status"],
+];
+
+// Label and text for each value present in a draft, review or receipt object. The server has already masked
+// the passport; nothing here reveals more than the server returned.
+export function snapshotRows(value, roles = []) {
+  if (!value) return [];
+  const source = { ...value };
+  if (source.staff_role_name == null && source.staff_role_id != null) source.staff_role_name = roles.find((role) => role.id === source.staff_role_id)?.role_name;
+  return ROWS.filter(([key]) => source[key] != null && source[key] !== "").map(([key, label]) => {
+    let shown = source[key];
+    if (key === "role") shown = ACCESS[shown] || shown;
+    if (key === "salary_type") shown = SALARY[shown] || shown;
+    if (key === "status") shown = shown === "invited" ? "Pending until documents are stored" : shown;
+    return [label, String(shown)];
+  });
 }

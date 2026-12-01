@@ -129,8 +129,12 @@ def real_service(postgres_engine, monkeypatch):
     monkeypatch.setattr(db_module, "engine", postgres_engine)
     suffix = uuid4().hex
     with postgres_engine.begin() as db:
-        role_id = db.execute(text("""INSERT INTO public.staff_roles(role_name,department,hourly_rate,standard_shift_hours)
-            VALUES ('QA Waiter','QA Floor',12,8) RETURNING id""")).scalar_one()
+        # #81: the job role must be a catalogue role with its organisation columns (access derives from it).
+        role_id = db.execute(text("""INSERT INTO public.staff_roles(role_name,department,hourly_rate,standard_shift_hours,
+            branch,area,access_level,is_active,sort_order,pay_type)
+            VALUES ('Waiter','Floor',12,8,'Front of house','Restaurant','staff',true,21,'hourly')
+            ON CONFLICT (branch,coalesce(area,''),role_name) WHERE branch IS NOT NULL DO UPDATE SET is_active=true
+            RETURNING id""")).scalar_one()
         def insert_user(name, role):
             return db.execute(text("""INSERT INTO public.users(full_name,email,password_hash,role,status,staff_role_id)
                 VALUES (:name,:email,'not-a-login',:role,'active',:staff_role) RETURNING id"""),
@@ -139,21 +143,49 @@ def real_service(postgres_engine, monkeypatch):
         actor = insert_user("QA Manager", "manager")
         other_actor = insert_user("QA Other Manager", "manager")
         target = insert_user("QA Target", "staff")
-    return SimpleNamespace(service=service, engine=postgres_engine, actor=actor, other_actor=other_actor,
+        db.execute(text("""INSERT INTO public.staff_profiles(user_id,given_name,family_name,date_of_birth,passport_number,address_line1,
+            city,postcode,country,start_date,salary_type,salary_amount,probation_months)
+            VALUES (:id,'QA','Target','1990-04-12','TEST12345','1 Test Street','Testville','SW1A 1AA','GB','2026-01-05','hourly',14.50,3)"""),
+                   {"id": target})
+    bucket = FakeBucket()
+    monkeypatch.setattr(service, "get_storage_client", lambda: bucket)
+    return SimpleNamespace(bucket=bucket, service=service, engine=postgres_engine, actor=actor, other_actor=other_actor,
                            role_id=role_id, target=target, email=f"qa-register-{suffix}@example.invalid")
+
+
+class FakeBucket:
+    """The only fake in this file: object storage. Everything else runs against real PostgreSQL."""
+    def __init__(self):
+        self.objects = {}
+
+    def upload(self, key, data, content_type):
+        self.objects[key] = data
+
+    def delete(self, keys):
+        for key in keys:
+            self.objects.pop(key, None)
+
+
+VALIDATED = SimpleNamespace(content_type="application/pdf", size_bytes=12, sha256="a" * 64, filename="scan.pdf")
+REQUIRED_DOCUMENTS = ("passport", "right_to_work", "tax_number", "cv")
 
 
 def reviewed_registration(case):
     service = case.service
     action = service.create_action(case.actor, {"kind": "register"})["action"]
-    service.patch_action(action["id"], case.actor, {"full_name": "QA Registered", "email": case.email,
-                         "application_role": "staff", "staff_role_id": case.role_id})
+    service.patch_action(action["id"], case.actor, {
+        "given_name": "QA", "family_name": "Registered", "date_of_birth": "1990-04-12", "passport_number": "TEST12345",
+        "address_line1": "1 Test Street", "city": "Testville", "postcode": "SW1A 1AA", "start_date": "2026-12-14",
+        "salary_type": "hourly", "salary_amount": "14.50", "probation_months": 3, "email": case.email,
+        "staff_role_id": case.role_id})
+    for doc_type in REQUIRED_DOCUMENTS:
+        service.store_action_document(action["id"], case.actor, doc_type, b"%PDF-1.4 qa", VALIDATED)
     return service.review_action(action["id"], case.actor)["action"]
 
 
 def reviewed_edit(case):
     action = case.service.create_action(case.actor, {"kind": "edit", "target_user_id": case.target})["action"]
-    case.service.patch_action(action["id"], case.actor, {"full_name": "QA Changed"})
+    case.service.patch_action(action["id"], case.actor, {"given_name": "Changed"})
     return case.service.review_action(action["id"], case.actor)["action"]
 
 
@@ -204,7 +236,13 @@ def test_concurrent_registration_is_one_user_one_audit_and_stable_receipt(real_s
                             {"id": action["id"]}).mappings().one()
     assert stored["state"] == "completed" and stored["draft"] == {}
     assert stored["result_snapshot"] == results[0]["staff"]
-    assert [row["action"] for row in audit_rows(case, action)] == ["staff_registered"]
+    assert sorted(row["action"] for row in audit_rows(case, action)) == sorted(
+        ["staff_registered", "staff_profile_created"] + ["staff_document_uploaded"] * 4)
+    with case.engine.connect() as db:
+        assert db.execute(text("SELECT status FROM public.users WHERE email=:email"), {"email": case.email}).scalar_one() == "active"
+        assert db.execute(text("SELECT count(*) FROM public.staff_documents WHERE state='stored' AND user_id=:id"),
+                          {"id": results[0]["staff"]["id"]}).scalar_one() == 4
+        assert db.execute(text("SELECT count(*) FROM public.staff_documents WHERE chat_action_id=:id AND state='pending'"), {"id": action["id"]}).scalar_one() == 0
     # A later independent update cannot rewrite the original once-only receipt.
     with case.engine.begin() as db:
         db.execute(text("UPDATE public.users SET full_name='Later independent change' WHERE email=:email"), {"email": case.email})
@@ -219,10 +257,10 @@ def test_concurrent_edit_is_one_change_one_audit_and_stable_receipt(real_service
     results = simultaneous_confirmations(case, action, confirmation(action))
     assert sorted(result["replayed"] for result in results) == [False, True]
     assert results[0]["staff"] == results[1]["staff"]
-    assert results[0]["staff"]["full_name"] == "QA Changed"
-    assert [row["action"] for row in audit_rows(case, action)] == ["staff_updated"]
+    assert results[0]["staff"]["full_name"] == "Changed Target"
+    assert [row["action"] for row in audit_rows(case, action)] == ["staff_profile_updated"]
     with case.engine.connect() as db:
-        assert db.execute(text("SELECT full_name FROM public.users WHERE id=:id"), {"id": case.target}).scalar_one() == "QA Changed"
+        assert db.execute(text("SELECT full_name FROM public.users WHERE id=:id"), {"id": case.target}).scalar_one() == "Changed Target"
 
 
 def test_real_stale_edit_has_no_write_or_audit(real_service):
@@ -256,7 +294,22 @@ def test_postgres_failure_rolls_back_user_audit_and_receipt_together(real_servic
         stored = db.execute(text("SELECT state,result_snapshot FROM public.staff_chat_actions WHERE id=:id"), {"id": action["id"]}).mappings().one()
     assert stored["state"] == "review" and stored["result_snapshot"] is None
     assert case.service.confirm_action(action["id"], case.actor, confirmation(action, registration=True))["replayed"] is False
-    assert len(audit_rows(case, action)) == 1
+    assert len(audit_rows(case, action)) == 6  # registered, profile created and four uploads
+
+
+def test_cancel_and_expiry_leave_no_pending_objects_or_rows(real_service):
+    case = real_service
+    cancelled = reviewed_registration(case)
+    other = case.service.create_action(case.other_actor, {"kind": "register"})["action"]
+    case.service.store_action_document(other["id"], case.other_actor, "cv", b"%PDF-1.4 qa", VALIDATED)
+    assert len(case.bucket.objects) == 5
+    case.service.cancel_action(cancelled["id"], case.actor)
+    with case.engine.begin() as db:  # the other actor's draft expires; any actor's next call sweeps it
+        db.execute(text("UPDATE public.staff_chat_actions SET created_at=now()-interval '2 hours',expires_at=now()-interval '1 hour' WHERE id=:id"), {"id": other["id"]})
+    assert case.service.current_action(case.actor) == {"action": None}
+    assert case.bucket.objects == {}
+    with case.engine.connect() as db:
+        assert db.execute(text("SELECT count(*) FROM public.staff_documents WHERE state='pending' AND chat_action_id IN (:a,:b)"), {"a": cancelled["id"], "b": other["id"]}).scalar_one() == 0
 
 
 @pytest.mark.parametrize("change", ["role", "status"])
