@@ -1,5 +1,13 @@
 # RFS current handover
 
+## 1 December - #81 released to production (Verify release)
+
+- Reviewed outcome: #81 staff registration, roles and access released. Git: `main` `50fd298` (P3-P6 merge) and `5cf1e0b` (demo logins); GitHub Backend tests and Migration replay (Postgres 17) pass; both Vercel production builds READY. Supabase: P1 (`20261130120000`, `20261130120100`) and P6 (`20261201120000`) live, applied by the GitHub integration on push to `main`. Live checks: 15 roles classified, 0 unlinked or mismatched accounts, 3 managers set to Restaurant Manager, private bucket with no policies, 0 profiles and 0 documents. Live smoke (login, staff list, roles, documents panel, staff cost) OK. Demo Supervisor and Staff accounts reactivated with PM-approved demo passwords (audited); login panel lists three roles.
+- Reviews: P6 DB PASS after the PM-approved loader redesign (no URL accepted, always 127.0.0.1); upload-lock fix BE PASS (`9e95b00`); demo panel FE PASS.
+- Tracker #81 set to Verify release; status lines updated. Trello card handoff follows the tracker update.
+- Open: (1) 15 fictitious employees, one per role, not yet seeded live (PM go-ahead needed); (2) PM acceptance of residual risks (no antivirus, chat guard misses, retention purge as a separate task, crash orphan object); (3) PM sign-in checks. Not Done until PM accepts.
+- Important: pushing a migration to `main` auto-applies it to live Supabase. Treat any migration push as a live database change that needs the usual approval.
+
 ## 30 November - #8 Done
 
 - PM accepted the numeric limits and marked #8 Done after the signed-in live check (PM-run, not observed by the coordinator). Code `444591f` and `f17f758` on main, both Vercel production builds READY, live 413 checked. Tracker Done; Trello DONE. No Supabase change.
