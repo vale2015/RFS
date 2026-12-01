@@ -14,7 +14,7 @@ from sqlalchemy import text
 from app.db.dbcon import SessionLocal
 from app.services import document_storage_service as storage
 from app.services import staff_audit_events as events
-from app.services.permission_service import MANAGE_STAFF_DOCUMENTS
+from app.services.permission_service import MANAGE_STAFF_DOCUMENTS, VIEW_OWN_DOCUMENTS
 from app.services.staff_profile_service import _audit_event, _authorize
 from app.services.staff_retention import DOCUMENT_RETENTION_YEARS, add_years
 from app.services.staff_service import (
@@ -125,10 +125,14 @@ def issue_document_url(user_id, document_id, actor_id, client=None):
     The audit row is committed before the URL is returned, so a failed audit
     write returns nothing.
     """
+    return _issue_url(MANAGE_STAFF_DOCUMENTS, user_id, document_id, actor_id, client)
+
+
+def _issue_url(permission, user_id, document_id, actor_id, client):
     client = client or get_storage_client()
     with SessionLocal() as db:
         try:
-            _authorize(db, actor_id, MANAGE_STAFF_DOCUMENTS)
+            _authorize(db, actor_id, permission)
             row = db.execute(text("""SELECT id,doc_type,content_type,storage_key FROM public.staff_documents
                 WHERE id=:id AND user_id=:user_id AND state='stored'"""),
                              {"id": str(document_id), "user_id": user_id}).mappings().first()
@@ -142,4 +146,19 @@ def issue_document_url(user_id, document_id, actor_id, client=None):
         except Exception:
             db.rollback()
             raise
+
+
+def list_own_documents(actor_id):
+    """#84: the caller's own current documents, metadata only. The id is the session user's, never a request value."""
+    with SessionLocal() as db:
+        _authorize(db, actor_id, VIEW_OWN_DOCUMENTS)
+        rows = db.execute(text("""SELECT id,doc_type,state,content_type,size_bytes,uploaded_at
+            FROM public.staff_documents WHERE user_id=:id AND state='stored'
+            ORDER BY doc_type,uploaded_at DESC"""), {"id": actor_id}).mappings().all()
+        return {"documents": [_public_document(dict(row)) for row in rows]}
+
+
+def issue_own_document_url(document_id, actor_id, client=None):
+    """#84: a 60-second link, only for the caller's own stored document (else DocumentNotFound), audited."""
+    return _issue_url(VIEW_OWN_DOCUMENTS, actor_id, document_id, actor_id, client)
 

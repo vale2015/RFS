@@ -16,6 +16,7 @@ STAFF_DOCUMENT_UPLOADED = "staff_document_uploaded"
 STAFF_DOCUMENT_URL_ISSUED = "staff_document_url_issued"
 STAFF_DOCUMENT_SUPERSEDED = "staff_document_superseded"
 STAFF_DOCUMENT_DELETED = "staff_document_deleted"
+STAFF_PAYSLIP_VIEWED = "staff_payslip_viewed"  # #84: Management downloading another person's payslip
 
 DOCUMENT_TYPES = ("passport", "right_to_work", "tax_number", "employment_contract", "cv")
 DOCUMENT_CONTENT_TYPES = ("application/pdf", "image/jpeg", "image/png")
@@ -46,6 +47,15 @@ def _uuid(value):
     if not _UUID.fullmatch(text):
         raise ValueError("Audit identifier must be a UUID.")
     return text
+
+
+_MONTH = re.compile(r"20\d{2}-(0[1-9]|1[0-2])")
+
+
+def _month(value):
+    if not isinstance(value, str) or not _MONTH.fullmatch(value):
+        raise ValueError("Audit month must be YYYY-MM.")
+    return value
 
 
 def _choice(options):
@@ -84,6 +94,7 @@ AUDIT_EVENT_SCHEMA = {
         {"document_id": _uuid, "doc_type": _DOC_TYPE,
          "reason": _choice(DOCUMENT_DELETE_REASONS)},
         {"chat_action_id": _uuid}),
+    STAFF_PAYSLIP_VIEWED: ({"month": _month}, {}),
 }
 STAFF_AUDIT_ACTIONS = frozenset(AUDIT_EVENT_SCHEMA)
 

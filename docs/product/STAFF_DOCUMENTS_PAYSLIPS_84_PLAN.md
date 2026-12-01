@@ -69,3 +69,11 @@ Fold these into P2, or into a small P1 follow-up before the merge to main, since
 - In P2, use whole minutes or `ROUND_HALF_UP` for hours. Shift times with seconds can land on an exact half (18 s = 0.005 h), and Python's default rounding then gives a value the database rejects.
 - In P2, never write an end time of `24:00`. psycopg2 reads it back as midnight.
 - Overlapping shifts on the same day are allowed if they start at different times. This is a product decision; keep it unless the PM objects.
+
+## P2 review notes (1 December 2026, backend review passed, nothing blocking)
+
+- PM decision: the backend reviewer also covers the own-data security checks; no separate security reviewer.
+- Result: 7 criteria met; focused 288 passed; full backend suite 1037 passed, 8 skipped; 14 reviewer own-data probes passed (session-only ids, forged role 403, crafted months 400/404, overview keys limited to id, name, role, branch, pay and shifts).
+- Before P4: `hours_between` in `staff_payroll_service.py` drops seconds. P4 demo shifts must use whole-minute times (or the function must reject seconds).
+- PM to confirm: salaried staff get a payslip only in months that have shifts.
+- Payslip SQL was tested only against the in-memory fake; P4 live checks cover Postgres. Non-Latin names may render as boxes in the PDF.
