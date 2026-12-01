@@ -13,6 +13,8 @@ Tracker: [#84](IMPROVEMENT_TRACKER.md). Depends on #81 (Done). Triage: **FULL**.
    - staff see only their own documents and payslips;
    - Management can see any staff member's.
 
+4. **Added 1 December 2026:** a third section, **visible only to Management**, lists every staff member with all their assigned shifts and their hourly wage. Salaried roles show the annual salary and its hourly equivalent (salary ÷ 2,080).
+
 ## Gap
 
 - There is no shift-assignment data. Only `staff_roles.standard_shift_hours` exists.
@@ -33,9 +35,11 @@ Tracker: [#84](IMPROVEMENT_TRACKER.md). Depends on #81 (Done). Triage: **FULL**.
   - `GET /api/me/payslips/<yyyy-mm>.pdf`
   - Management equivalents: `/api/staff/<id>/payslips` and `/api/staff/<id>/payslips/<yyyy-mm>.pdf`
   - The user id always comes from the session, never from the request for `/me` routes.
+  - Management-only overview: `GET /api/staff/shifts?from=&to=` returns every staff member with their job role, hourly wage (or salary and hourly equivalent) and their shifts in the period. It uses a new `view_staff_shifts` permission held only by Management and returns no personal identity fields.
 - **Screens:** sidebar entries **Personal Documents** and **Payslips** for every role.
   - Management sees a staff picker; other roles see their own data only.
   - Downloads use the existing 60-second attachment flow.
+  - A Management-only sidebar entry, **Staff Shifts**, shows all staff with their shifts and hourly wage, a period selector and hour totals. Other roles neither see the entry nor can reach the page or its endpoint.
 - **Demo data:** generate about 3 months of assigned shifts for the 15 sample staff and the demo Supervisor and Staff accounts. Use a loader through the API, or a reviewed SQL insert limited to example.com and example.invalid accounts, so the payslips have figures.
 
 ## Packages (sequential, each with a separate reviewer)
@@ -56,3 +60,27 @@ The P1 migration goes live automatically when it is merged to `main` (Supabase G
 - A wrong check on `/me` routes could expose another person's documents or pay. Mitigation: session-derived ids only, plus tests that try other users' ids.
 - Gross-only demonstration payslips could be mistaken for real ones. Mitigation: a watermark and title on every payslip.
 - Making signed links available to non-managers widens access to the private bucket. Mitigation: links only for the caller's own stored rows, 60-second expiry, audited.
+
+## P1 review notes (1 December 2026, database review passed, nothing blocking)
+
+Fold these into P2, or into a small P1 follow-up before the merge to main, since merging applies the migration live:
+- Add `SET LOCAL lock_timeout = '5s'` to the migration, as in the #81 contract migration.
+- Make `verify_staff_shifts.sql` check constraints by name. If `staff_shifts_no_overnight_84` were dropped, the hours checks would still reject overnight shifts and hide the loss.
+- In P2, use whole minutes or `ROUND_HALF_UP` for hours. Shift times with seconds can land on an exact half (18 s = 0.005 h), and Python's default rounding then gives a value the database rejects.
+- In P2, never write an end time of `24:00`. psycopg2 reads it back as midnight.
+- Overlapping shifts on the same day are allowed if they start at different times. This is a product decision; keep it unless the PM objects.
+
+## P2 review notes (1 December 2026, backend review passed, nothing blocking)
+
+- PM decision: the backend reviewer also covers the own-data security checks; no separate security reviewer.
+- Result: 7 criteria met; focused 288 passed; full backend suite 1037 passed, 8 skipped; 14 reviewer own-data probes passed (session-only ids, forged role 403, crafted months 400/404, overview keys limited to id, name, role, branch, pay and shifts).
+- Before P4: `hours_between` in `staff_payroll_service.py` drops seconds. P4 demo shifts must use whole-minute times (or the function must reject seconds).
+- PM to confirm: salaried staff get a payslip only in months that have shifts.
+- Payslip SQL was tested only against the in-memory fake; P4 live checks cover Postgres. Non-Latin names may render as boxes in the PDF.
+- PM decision (1 December 2026): keep payslips only for months with shifts, including for salaried staff.
+
+## P3 review notes (1 December 2026, frontend review passed after one rework cycle)
+
+- Attempt 1 found two defects: duplicate Download buttons for superseded documents in the Management view, and Staff Shifts period errors that highlighted no field. A smaller finding: the previous person's data stayed visible after a person switch. All three were fixed in attempt 2.
+- Result: test:components 151/151, test:unit 61/61, lint 0 errors, `npm run build` passed.
+- Open: no browser, responsive or keyboard check yet (P4 live checks). Superseded rows are filtered in the browser only. A download started before a person switch can still finish.

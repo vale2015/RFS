@@ -15,6 +15,7 @@ from app.api.staffing_rules_route import staffing_rules_bp
 from app.api.weather_route import weather_bp
 from app.api.report_route import reports_bp
 from app.api.staff_route import staff_bp
+from app.api.me_route import me_bp
 from app.api.notification_route import notification_bp
 from app.middleware.auth_middleware import require_authenticated_request
 from app.utils.request_validation import (
@@ -38,6 +39,7 @@ PROTECTED_BLUEPRINTS = {
     reports_bp.name,
     staff_bp.name,
     notification_bp.name,
+    me_bp.name,  # #84: own data; permission is checked per view, not per blueprint
 }
 
 BLUEPRINT_PERMISSIONS = {
@@ -231,6 +233,7 @@ def create_app():
 
     app.register_blueprint(reports_bp, url_prefix="/api/reports")
     app.register_blueprint(staff_bp, url_prefix="/api/staff")
+    app.register_blueprint(me_bp, url_prefix="/api/me")
     app.register_blueprint(notification_bp, url_prefix="/api/notifications")
 
     return app

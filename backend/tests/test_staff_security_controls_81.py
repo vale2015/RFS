@@ -52,7 +52,7 @@ def test_permission_matrix_for_every_job_role(name, branch, area, access):
         assert access == ps.ROLE_SUPERVISOR
         assert granted == set(ps.permissions_for_role(ps.ROLE_SUPERVISOR))
     elif name not in MANAGEMENT_ROLES:
-        assert granted == {ps.VIEW_OWN_PROFILE}
+        assert granted == {ps.VIEW_OWN_PROFILE, ps.VIEW_OWN_DOCUMENTS, ps.VIEW_OWN_PAYSLIPS}  # #84 own-data views
 
 
 def test_new_permissions_held_only_by_manager_access_level():
@@ -460,11 +460,12 @@ def test_changed_field_names_returns_names_not_values():
 
 # ---- audit schema ------------------------------------------------------
 
-def test_audit_schema_defines_the_seven_plan_actions():
+def test_audit_schema_defines_the_plan_actions():
     assert audit.STAFF_AUDIT_ACTIONS == {
         "staff_profile_created", "staff_profile_updated", "staff_sensitive_viewed",
         "staff_document_uploaded", "staff_document_url_issued",
-        "staff_document_superseded", "staff_document_deleted"}
+        "staff_document_superseded", "staff_document_deleted",
+        "staff_payslip_viewed"}  # #84 adds the payslip view event
 
 
 def test_audit_metadata_valid_events():

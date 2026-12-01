@@ -2,7 +2,8 @@ from flask import Blueprint
 from app.controllers.staff_controller import list_controller,roles_controller,detail_controller,register_controller,update_controller,status_controller,reset_controller
 from app.controllers.staff_profile_controller import complete_profile_controller,sensitive_view_controller,documents_controller,document_url_controller,upload_controller
 from app.middleware.authorization_middleware import require_permission
-from app.services.permission_service import MANAGE_STAFF_ACCOUNTS,MANAGE_STAFF_DOCUMENTS,VIEW_STAFF_SENSITIVE_DATA
+from app.controllers.staff_payroll_controller import shifts_controller,staff_payslips_controller,staff_payslip_pdf_controller
+from app.services.permission_service import MANAGE_STAFF_ACCOUNTS,MANAGE_STAFF_DOCUMENTS,VIEW_STAFF_SENSITIVE_DATA,VIEW_STAFF_PAYSLIPS,VIEW_STAFF_SHIFTS
 from app.controllers.staff_chat_controller import lookup_controller,current_controller,create_controller,detail_controller as chat_detail_controller,patch_controller,review_controller,confirm_controller,cancel_controller,model_budget_controller,upload_document_controller
 staff_bp=Blueprint("staff",__name__)
 @staff_bp.get("/")
@@ -42,6 +43,16 @@ def upload_staff_document(user_id):return upload_controller(user_id)
 @staff_bp.post("/<int:user_id>/documents/<uuid:document_id>/signed-url")
 @require_permission(MANAGE_STAFF_DOCUMENTS)
 def staff_document_url(user_id,document_id):return document_url_controller(user_id,document_id)
+# #84: Management-only pay views. /shifts cannot clash with /<int:user_id>.
+@staff_bp.get("/shifts")
+@require_permission(VIEW_STAFF_SHIFTS)
+def staff_shifts():return shifts_controller()
+@staff_bp.get("/<int:user_id>/payslips")
+@require_permission(VIEW_STAFF_PAYSLIPS)
+def staff_payslips(user_id):return staff_payslips_controller(user_id)
+@staff_bp.get("/<int:user_id>/payslips/<month>.pdf")
+@require_permission(VIEW_STAFF_PAYSLIPS)
+def staff_payslip_pdf(user_id,month):return staff_payslip_pdf_controller(user_id,month)
 @staff_bp.get("/chat-lookup")
 @require_permission(MANAGE_STAFF_ACCOUNTS)
 def chat_lookup():return lookup_controller()

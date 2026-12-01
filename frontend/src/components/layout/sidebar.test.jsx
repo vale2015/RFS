@@ -85,3 +85,22 @@ test("an impossible dashboard URL date falls back to today and clears the bad se
   expect(screen.getByRole("button", { name: /View a day/ })).toHaveTextContent("Thu, 5 Nov 2026");
   expect(navigation.router.replace).toHaveBeenCalledWith("/dashboard");
 });
+
+test("pay and document links follow permissions; Staff Shifts is Management only", () => {
+  const staffPermissions = [PERMISSIONS.VIEW_OWN_PROFILE, PERMISSIONS.VIEW_OWN_DOCUMENTS, PERMISSIONS.VIEW_OWN_PAYSLIPS];
+  useSession.mockReturnValue({ user: { id: 9, role: "staff", permissions: staffPermissions } });
+  const { unmount } = render(<Sidebar today="2026-11-05" />);
+  expect(screen.getByRole("link", { name: "Personal Documents" })).toHaveAttribute("href", "/dashboard/personal-documents");
+  expect(screen.getByRole("link", { name: "Payslips" })).toHaveAttribute("href", "/dashboard/payslips");
+  expect(screen.queryByRole("link", { name: "Staff Shifts" })).not.toBeInTheDocument();
+  unmount();
+  useSession.mockReturnValue({ user: { id: 7, role: "manager", permissions: Object.values(PERMISSIONS) } });
+  render(<Sidebar today="2026-11-05" />);
+  expect(screen.getByRole("link", { name: "Staff Shifts" })).toHaveAttribute("href", "/dashboard/staff-shifts");
+});
+
+test("a user without the own-data permissions sees none of the new links", () => {
+  useSession.mockReturnValue({ user: { id: 9, role: "staff", permissions: [PERMISSIONS.VIEW_OWN_PROFILE] } });
+  render(<Sidebar today="2026-11-05" />);
+  for (const name of ["Personal Documents", "Payslips", "Staff Shifts"]) expect(screen.queryByRole("link", { name })).not.toBeInTheDocument();
+});

@@ -18,6 +18,9 @@ test("dashboard routes keep their page permissions", () => {
     ["/dashboard/reports/history", PERMISSIONS.VIEW_REPORTS],
     ["/dashboard/reports/history/1", PERMISSIONS.VIEW_REPORTS],
     ["/dashboard/staff", PERMISSIONS.MANAGE_STAFF_ACCOUNTS],
+    ["/dashboard/personal-documents", PERMISSIONS.VIEW_OWN_DOCUMENTS],
+    ["/dashboard/payslips", PERMISSIONS.VIEW_OWN_PAYSLIPS],
+    ["/dashboard/staff-shifts", PERMISSIONS.VIEW_STAFF_SHIFTS],
     ["/dashboard/profile", PERMISSIONS.VIEW_OWN_PROFILE],
     ["/dashboard/settings", PERMISSIONS.VIEW_OWN_PROFILE],
   ]);
