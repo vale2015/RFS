@@ -219,6 +219,7 @@ main section>p:not(.sources),.intro-problem,.subsection>p:not(.sources){max-widt
 .models h3 small{font:600 .75rem Inter,system-ui,sans-serif;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-left:6px}
 .logic.wide{max-width:1080px;min-width:760px}
 @media print{.logic,.logic.wide{min-width:0}}
+.method{margin-block:24px 0}.method .brief-points{columns:2 300px;column-gap:36px}.method .brief-points li{break-inside:avoid;margin:0 0 9px}
 </style>
 </head>
 <body>
@@ -259,17 +260,9 @@ main section>p:not(.sources),.intro-problem,.subsection>p:not(.sources){max-widt
 </ul></div>
 </div>
 <div class="subsection" aria-labelledby="extensions-title">
-<h3 id="extensions-title">Ongoing extensions · RFS AI Chatbot, Agentic Development, Research Knowledge Base and Figma UI Design</h3>
-<p>Following the forecasting MVP, the project added a conversational assistant for managers and explored how AI could help build the application, identify useful improvements and connect UI design to development. These extensions are still being developed and verified.</p>
-<div class="grid">
-<div class="card"><h3>RFS AI Chatbot</h3>
-<ul class="brief-points">
-<li>Access bookings, forecasts, weather, events and reports through conversation.</li>
-<li>Register and edit staff conversationally, with review and confirmation before changes are submitted.</li>
-<li><strong>Status:</strong> the core chatbot and conversational staff registration are released.</li>
-<li><strong>Next:</strong> measure whether its AI model adds value over simple rules, then compare providers, including Claude (#75).</li>
-</ul></div>
-<div class="card"><h3>Agentic Development</h3>
+<h3 id="extensions-title">Ongoing extensions · RFS AI Chatbot, Research Knowledge Base and Figma UI Design</h3>
+<p>Following the forecasting MVP, the project added a conversational assistant for managers, a research knowledge base and a Figma UI design workflow. All of them are built through <strong>agentic development</strong>: the way new features are developed, not a feature itself. These extensions are still being developed and verified.</p>
+<div class="card method"><h3>How new features are built: Agentic Development</h3>
 <ul class="brief-points">
 <li><strong>Scope:</strong> The product manager defines the task and its acceptance criteria.</li>
 <li><strong>Implementation:</strong> The engineering lead chooses the work needed. A frontend or backend agent builds the change.</li>
@@ -277,6 +270,14 @@ main section>p:not(.sources),.intro-problem,.subsection>p:not(.sources){max-widt
 <li><strong>Handoffs:</strong> Agents work one at a time, passing on changes, test results and remaining issues.</li>
 <li><strong>Acceptance and tracking:</strong> The product manager reviews the evidence. The improvement tracker records progress, and Trello mirrors status.</li>
 <li><strong>Runtime:</strong> The agents run as Claude Code subagents, each on the most efficient Claude model for its task.</li>
+</ul></div>
+<div class="grid">
+<div class="card"><h3>RFS AI Chatbot</h3>
+<ul class="brief-points">
+<li>Access bookings, forecasts, weather, events and reports through conversation.</li>
+<li>Register and edit staff conversationally, with review and confirmation before changes are submitted.</li>
+<li><strong>Status:</strong> the core chatbot and conversational staff registration are released.</li>
+<li><strong>Next:</strong> measure whether its AI model adds value over simple rules, then compare providers, including Claude (#75).</li>
 </ul></div>
 <div class="card"><h3>Research Knowledge Base</h3>
 <ul class="brief-points">
