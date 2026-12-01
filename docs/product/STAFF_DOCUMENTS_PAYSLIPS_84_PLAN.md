@@ -84,3 +84,12 @@ Fold these into P2, or into a small P1 follow-up before the merge to main, since
 - Attempt 1 found two defects: duplicate Download buttons for superseded documents in the Management view, and Staff Shifts period errors that highlighted no field. A smaller finding: the previous person's data stayed visible after a person switch. All three were fixed in attempt 2.
 - Result: test:components 151/151, test:unit 61/61, lint 0 errors, `npm run build` passed.
 - Open: no browser, responsive or keyboard check yet (P4 live checks). Superseded rows are filtered in the browser only. A download started before a person switch can still finish.
+
+## P4 release (1 December 2026)
+
+- PM chose to merge without the two P1 hardening tweaks (lock_timeout, verify-by-name); they remain a small follow-up.
+- Git `main` 572762b (merge of P1-P3). GitHub Backend tests, Migration replay, Staff-chat PostgreSQL 17 and Supabase Preview passed. Vercel `rfs` and `rfs-backend` production READY.
+- Supabase: migration 20261202120000 applied by the GitHub integration; `staff_shifts` has RLS on and no anon or authenticated privileges.
+- PM-approved demo data: made-up pay profiles for supervisor@example.com (Supervisor, £15.00/h) and staff@example.com (Bartender, £13.50/h) added through the live Management complete-profile API. `supabase/seed/staff_shifts_84_demo.sql` passed database review (local replay, negative domains, idempotent) and was run once live: 1,105 shifts, 17 users, 0 outside example.com/example.invalid, 1 Sep to 30 Nov 2026.
+- Live API checks with the three demo logins: own documents and payslips 200; Supervisor and Staff payslip figures correct, PDFs watermarked; Supervisor and Staff get 403 on Staff Shifts and other people's payslips and documents; the Manager overview has 21 rows with no identity fields.
+- Open: PM sign-in check of the three screens in a browser (no visual, responsive or keyboard check was run) and PM acceptance.
