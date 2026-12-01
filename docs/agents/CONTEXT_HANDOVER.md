@@ -1,5 +1,13 @@
 # RFS current handover
 
+## 2026-12-01 checkpoint: #84 released, Verify release (PM acceptance pending)
+
+- Git `main`: 572762b (merge of P1-P3) and 9e4229f (P4 notes and demo shift seed). GitHub checks passed; Vercel `rfs` and `rfs-backend` production READY.
+- Supabase: migration 20261202120000 (`staff_shifts`) live through the GitHub integration, with RLS on and no client grants. Demo data (PM-approved): pay profiles for supervisor@example.com and staff@example.com added through the live API; 1,105 made-up shifts (1 Sep to 30 Nov 2026) for 17 example.com/example.invalid accounts.
+- Reviews: P1 DB PASS; P2 BE PASS (the PM chose no separate security reviewer); P3 FE PASS after one rework cycle; P4 seed DB PASS. Live API checks with all three demo logins passed.
+- Tracker #84 is Verify release. Trello #84 moved READY to IN REVIEW with a comment; its description still says "Open / not started".
+- Open: PM browser sign-in check and acceptance. Follow-ups: P1 hardening tweaks (lock_timeout, verify-by-name), which the PM chose to defer; `hours_between` drops seconds; no token-analyst run (skipped to save PM usage).
+
 ## 2026-12-01 checkpoint: #84 P1 reviewed (session handover)
 
 - #84 is Partial (FULL tier) on branch `feat/84-documents-payslips`.
