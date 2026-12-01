@@ -154,7 +154,7 @@ class FakeDb:
         if self.fail_on and self.fail_on in sql:
             raise SQLAlchemyError("synthetic database failure")
         if "pg_advisory_xact_lock" in sql: return Result()
-        if "SELECT role,status FROM public.users WHERE id=:id FOR SHARE" in sql: return Result(self.actor)
+        if "SELECT role,status FROM public.users WHERE id=:id" in sql: return Result(self.actor)
         if "SELECT id,role,status FROM public.users WHERE id=:id FOR SHARE" in sql: return Result({"id": p["id"], **self.actor} if self.actor else None)
         if "SET state='expired'" in sql:
             for a in self.actions.values():
@@ -475,6 +475,86 @@ def test_failed_storage_write_leaves_no_row(db, bucket):
     with pytest.raises(storage.DocumentStorageError):
         upload(action["id"], "passport")
     assert not bucket.objects and not db.docs
+
+
+def _watch_locks(db, bucket, monkeypatch):
+    """Record storage calls and fail if one happens while the advisory lock is held."""
+    state = {"locked": False, "log": []}
+    real_execute, real_commit, real_rollback = db.execute, db.commit, db.rollback
+
+    def execute(query, params=None):
+        if "pg_advisory_xact_lock" in str(query):
+            state["locked"] = True
+            state["log"].append("lock")
+        return real_execute(query, params)
+
+    def release(real):
+        def inner():
+            state["locked"] = False
+            return real()
+        return inner
+
+    def guard(name, real):
+        def inner(*args):
+            assert not state["locked"], f"storage {name} ran while the manager lock was held"
+            state["log"].append(name)
+            return real(*args)
+        return inner
+
+    monkeypatch.setattr(db, "execute", execute)
+    monkeypatch.setattr(db, "commit", release(real_commit))
+    monkeypatch.setattr(db, "rollback", release(real_rollback))
+    monkeypatch.setattr(bucket, "upload", guard("upload", bucket.upload))
+    monkeypatch.setattr(bucket, "delete", guard("delete", bucket.delete))
+    return state
+
+
+def test_upload_runs_before_the_locked_write_and_never_under_the_manager_lock(db, bucket, monkeypatch):
+    action = db.start(draft=registration_draft())
+    state = _watch_locks(db, bucket, monkeypatch)
+    upload(action["id"], "passport")
+    assert state["log"][0] == "upload" and state["log"].count("lock") == 1 and state["log"].index("upload") < state["log"].index("lock")
+    assert len(db.docs_in("pending")) == 1 and len(bucket.objects) == 1
+
+
+def test_rejected_uploads_write_no_object_and_take_no_lock(db, bucket, monkeypatch):
+    action = db.start(draft=registration_draft())
+    expired = db.start(actor=8, draft=registration_draft(), expires_at=datetime.now(timezone.utc) - timedelta(seconds=1))
+    state = _watch_locks(db, bucket, monkeypatch)
+    with pytest.raises(StaffNotFound):
+        upload(action["id"], "cv", actor=8)
+    with pytest.raises(StaffNotFound):
+        upload(uuid.uuid4(), "cv")
+    with pytest.raises(StaffConflict):
+        upload(expired["id"], "cv", actor=8)
+    with pytest.raises(StaffValidationError):
+        upload(action["id"], "selfie")
+    db.actor = {"role": "staff", "status": "active"}
+    with pytest.raises(service.StaffChatForbidden):
+        upload(action["id"], "cv")
+    assert state["log"] == [] and not bucket.objects and not db.docs
+
+
+@pytest.mark.parametrize("change", ["authority", "expiry", "database"])
+def test_failed_locked_write_deletes_the_object_after_the_lock_is_released(db, bucket, monkeypatch, change):
+    action = db.start(draft=registration_draft())
+    state = _watch_locks(db, bucket, monkeypatch)
+    real_upload = bucket.upload
+
+    def upload_then_change(key, data, content_type):
+        real_upload(key, data, content_type)
+        if change == "authority":
+            db.actor = {"role": "staff", "status": "active"}
+        elif change == "expiry":
+            action["expires_at"] = datetime.now(timezone.utc) - timedelta(seconds=1)
+        else:
+            db.fail_on = "INSERT INTO public.staff_documents"
+
+    monkeypatch.setattr(bucket, "upload", upload_then_change)
+    expected = {"authority": service.StaffChatForbidden, "expiry": StaffConflict, "database": SQLAlchemyError}[change]
+    with pytest.raises(expected):
+        upload(action["id"], "passport")
+    assert state["log"].count("delete") == 1 and not bucket.objects and not db.docs
 
 
 def test_cancel_deletes_pending_objects_and_rows(db, bucket):

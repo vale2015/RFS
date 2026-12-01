@@ -290,6 +290,10 @@ Assumptions the PM may override without blocking:
 - All staff dialogs share `useModalDialog`: Escape closes (ignored while a request runs), Tab stays inside, focus returns to the opening control.
 - Documents panel wraps and stacks at 320px. Registration tests use direct change events (about 0.7 s each instead of 3.5 s). Pixel-level 320px rendering is not browser-verified.
 
+### 2.12 P5 upload outside the manager lock (1 December 2026, local and mocked evidence only)
+
+`store_action_document` no longer uploads (up to 4 MB) while `pg_advisory_xact_lock(54054,1)` or a row lock is held. An unlocked pre-check (plain role/status read, unlocked action read, expiry check) rejects an unsupported type, a non-manager, a missing, other-actor or expired action before any object is written. The object is then uploaded, and the short locked transaction re-authorizes, re-reads the action and writes the rows. If that transaction fails (authority lost, action expired meanwhile, database error), it rolls back first, then deletes the object and re-raises the original error. Replacement, revision bump, return value, audit and `purge_orphaned_documents` are unchanged. Tests assert storage calls never run under the lock and that rejected calls take no lock and write no object.
+
 ### 2.11 P5 rework (1 December 2026, attempt 2, local and mocked evidence only)
 
 The guard now treats the staff flag as sticky for the conversation, normalises input (NFKC, invisible characters, look-alike letters), joins spaced numbers, accepts the report-reference exception and US/two-digit dates (section 2.7). The staff lookup box applies the same guard. `staff_service.invite_staff` no longer takes `application_role`: a new invitation is created through `staff_profile_service.create_in_transaction` (access derived from the job role, profile written in the same transaction) with an unusable random password; re-issuing an invitation is unchanged.
