@@ -1,5 +1,13 @@
 # RFS current handover
 
+## 1 December - #81 Done (PM acceptance), #84 READY
+
+- PM said "mark #81 done" on 1 December 2026. Recorded as acceptance including the residual risks: no antivirus scan of uploads; chat sensitive-input guard can miss unusual formats; retention purge is a separate future task; a crash mid-upload can leave one unreferenced storage object.
+- Evidence: Git `main` `eae57f2` (live API sample-staff loader; backend reviewer PASS, 10 new tests, backend 993 passed, 8 skipped), earlier `50fd298` (P3-P6), `5cf1e0b` (demo logins), `3364c3d` (Verify release record). Supabase: P1 and P6 migrations live; 15 fictitious sample staff created through the live API as the demo manager with PM approval, one per role; 15 profiles, 74 documents and 74 objects in the private bucket; idempotent rerun created 0; a live signed-URL download returned the sample PDF. Sample accounts are active with random discarded passwords, so nobody can sign in as them. Vercel production READY for `50fd298` and `5cf1e0b`; `eae57f2` adds only a script and tests.
+- Tracker #81 Done. Trello #81 moved IN REVIEW to DONE (labels preserved, description status updated, Result/Checked/Next/Evidence comment read back).
+- #84 Staff Personal Documents and Payslips sections: tracker Open (Should, PM decisions 2026-12-01). Trello card created in READY with a description, draft acceptance criteria and labels Backend Dev, Front end Dev, Db Dev, Security Dev. Triage tier not set. Not started; depends on #81 (Done).
+- Not committed or pushed; the coordinator commits. No code, database or Vercel change.
+
 ## 1 December - #81 released to production (Verify release)
 
 - Reviewed outcome: #81 staff registration, roles and access released. Git: `main` `50fd298` (P3-P6 merge) and `5cf1e0b` (demo logins); GitHub Backend tests and Migration replay (Postgres 17) pass; both Vercel production builds READY. Supabase: P1 (`20261130120000`, `20261130120100`) and P6 (`20261201120000`) live, applied by the GitHub integration on push to `main`. Live checks: 15 roles classified, 0 unlinked or mismatched accounts, 3 managers set to Restaurant Manager, private bucket with no policies, 0 profiles and 0 documents. Live smoke (login, staff list, roles, documents panel, staff cost) OK. Demo Supervisor and Staff accounts reactivated with PM-approved demo passwords (audited); login panel lists three roles.
