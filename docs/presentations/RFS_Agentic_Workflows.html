@@ -187,7 +187,7 @@ main section>p:not(.sources),.intro-problem,.subsection>p:not(.sources){max-widt
 @media(max-width:760px){.routing .branches.three{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:540px){.design-status th,.design-status td{display:block;width:100%}.design-status td{border-top:0}}
 
-/* 30 Nov 2026 redesign: logic diagrams */
+/* Logic diagrams */
 .mascot-preview{grid-template-columns:88px minmax(0,1fr);padding:14px 18px;gap:16px;margin:20px 0}
 .mascot-preview figcaption strong{font-size:1.05rem}.mascot-preview figcaption p{margin:.2em 0}
 @media(max-width:480px){.mascot-preview{grid-template-columns:72px minmax(0,1fr)}.mascot-preview img{width:72px}}
@@ -300,7 +300,7 @@ main section>p:not(.sources),.intro-problem,.subsection>p:not(.sources){max-widt
 </div>
 <h2>How the system fits together</h2>
 <figure class="diagram">
-<figcaption>Application architecture · 27 November 2026</figcaption>
+<figcaption>Application architecture</figcaption>
 <div class="routing">
 <div class="node"><strong>Manager, supervisor or staff browser</strong><br>Uses same-origin HTTPS routes only. The browser has no database connection and no provider credentials.</div>
 <span class="connector" aria-hidden="true">↓</span>
@@ -336,7 +336,7 @@ main section>p:not(.sources),.intro-problem,.subsection>p:not(.sources){max-widt
 <figcaption><strong>Meet the RFS AI mascot</strong><p>The robot chef is the face of the assistant. Its icon marks the chat launcher below the dashboard navigation.</p><a href="https://github.com/vale2015/RFS/blob/main/frontend/public/brand/rfs-ai-mascot-v2.png">Original project artwork</a></figcaption>
 </figure>
 <figure class="product-preview" aria-labelledby="preview-caption">
-<figcaption id="preview-caption"><strong>RFS AI open on the dashboard</strong><br>Interactive prototype with sample data, updated 27 November 2026 to match the current navigation: Staff Management opens from RFS AI rather than the sidebar. The live application is linked at the top of this document.</figcaption>
+<figcaption id="preview-caption"><strong>RFS AI open on the dashboard</strong><br>Interactive prototype with sample data, matching the current navigation: Staff Management opens from RFS AI rather than the sidebar. The live application is linked at the top of this document.</figcaption>
 <div class="app-preview">
 <div class="app-rail">
 <strong>RFS</strong>
@@ -449,7 +449,7 @@ main section>p:not(.sources),.intro-problem,.subsection>p:not(.sources){max-widt
 
 
 </main>
-<footer class="byline">Restaurant Forecasting System · Based on the RFS repository · Updated 30 November 2026 · Development runtime: Claude Code</footer>
+<footer class="byline">Restaurant Forecasting System · Based on the RFS repository · Development runtime: Claude Code</footer>
 <script>
 const preview = document.querySelector('.app-preview');
 const panels = preview.querySelectorAll('[data-preview-panel]');
