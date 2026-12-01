@@ -52,4 +52,30 @@ test("demo credentials are available only after opening the disclosure", async (
   await user.click(screen.getByText(/Exploring the demo/));
   expect(disclosure).toHaveAttribute("open");
   expect(screen.getByText("manager@example.com")).toBeInTheDocument();
+  expect(screen.getByText("supervisor@example.com")).toBeInTheDocument();
+  expect(screen.getByText("staff@example.com")).toBeInTheDocument();
+  for (const role of ["Manager", "Supervisor", "Staff"]) {
+    expect(screen.getByRole("heading", { name: role })).toBeInTheDocument();
+  }
+  expect(screen.getByText("Own profile only.")).toBeInTheDocument();
+  expect(screen.getByText(/demonstration data only/)).toBeInTheDocument();
+});
+
+test("each demo login button fills the fields without submitting", async () => {
+  const user = userEvent.setup();
+  const props = renderForm();
+  await user.click(screen.getByText(/Exploring the demo/));
+  const expected = [
+    ["Manager", "manager@example.com", "admin123"],
+    ["Supervisor", "supervisor@example.com", "supervisor123"],
+    ["Staff", "staff@example.com", "staff123"],
+  ];
+  for (const [role, email, password] of expected) {
+    props.onEmailChange.mockClear();
+    props.onPasswordChange.mockClear();
+    await user.click(screen.getByRole("button", { name: `Use this login: ${role}` }));
+    expect(props.onEmailChange.mock.calls[0][0].target.value).toBe(email);
+    expect(props.onPasswordChange.mock.calls[0][0].target.value).toBe(password);
+  }
+  expect(props.onSubmit).not.toHaveBeenCalled();
 });

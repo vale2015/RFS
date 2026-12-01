@@ -169,6 +169,26 @@
 .entry-page .demo-box-content { padding: 0 17px 16px; }
 .entry-page .demo-box-text { margin-bottom: 8px; color: #596273; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
 .entry-page .demo-box-text strong { color: #253044; }
+.entry-page .demo-login-list { margin: 0 0 8px; padding: 0; list-style: none; }
+.entry-page .demo-login { padding: 12px 0; border-top: 1px solid #eceef1; }
+.entry-page .demo-login-role { margin: 0 0 2px; color: #253044; font-size: 14px; font-weight: 700; }
+.entry-page .demo-login-desc { margin-bottom: 6px; }
+.entry-page .demo-login-cred { margin-bottom: 2px; }
+.entry-page .demo-login-use {
+  min-height: 40px;
+  margin-top: 8px;
+  padding: 8px 14px;
+  border: 1px solid #a7141c;
+  border-radius: 8px;
+  background: #fff;
+  color: #a7141c;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.entry-page .demo-login-use:hover:not(:disabled) { background: #fdf2f2; }
+.entry-page .demo-login-use:disabled { opacity: .64; cursor: not-allowed; }
+.entry-page .demo-login-use:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
 
 .entry-page .entry-hero-side {
   position: relative;

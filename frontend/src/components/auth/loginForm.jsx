@@ -2,6 +2,27 @@
 
 import Image from "next/image";
 
+const DEMO_LOGINS = [
+  {
+    role: "Manager",
+    description: "Full Management access, including staff.",
+    email: "manager@example.com",
+    password: "admin123",
+  },
+  {
+    role: "Supervisor",
+    description: "Bookings, dashboard, forecasts and reports.",
+    email: "supervisor@example.com",
+    password: "supervisor123",
+  },
+  {
+    role: "Staff",
+    description: "Own profile only.",
+    email: "staff@example.com",
+    password: "staff123",
+  },
+];
+
 // Reusable login form component used by the home/login page.
 export default function LoginForm({
   email,
@@ -104,17 +125,36 @@ export default function LoginForm({
       <details className="demo-box">
         <summary className="demo-box-title">Exploring the demo? <span aria-hidden="true">⌄</span></summary>
         <div className="demo-box-content">
-          <p className="demo-box-text">Use the demonstration account to explore sample data.</p>
+          <p className="demo-box-text">Use a demonstration login to explore sample data.</p>
 
-          <p className="demo-box-text">
-            <strong>Email:</strong> manager@example.com
-          </p>
+          <ul className="demo-login-list" aria-label="Demonstration logins">
+            {DEMO_LOGINS.map((login) => (
+              <li className="demo-login" key={login.role}>
+                <h2 className="demo-login-role">{login.role}</h2>
+                <p className="demo-box-text demo-login-desc">{login.description}</p>
+                <p className="demo-box-text demo-login-cred">
+                  <strong>Email:</strong> {login.email}
+                </p>
+                <p className="demo-box-text demo-login-cred">
+                  <strong>Password:</strong> {login.password}
+                </p>
+                <button
+                  type="button"
+                  className="demo-login-use"
+                  onClick={() => {
+                    onEmailChange({ target: { value: login.email } });
+                    onPasswordChange({ target: { value: login.password } });
+                  }}
+                  disabled={loading}
+                  aria-label={`Use this login: ${login.role}`}
+                >
+                  Use this login
+                </button>
+              </li>
+            ))}
+          </ul>
 
-          <p className="demo-box-text">
-            <strong>Password:</strong> admin123
-          </p>
-
-          <p className="demo-box-text">This account provides access to demonstration data only.</p>
+          <p className="demo-box-text">These accounts provide access to demonstration data only.</p>
         </div>
       </details>
     </div>
