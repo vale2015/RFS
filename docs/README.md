@@ -16,6 +16,7 @@
 - [Workflow improvement findings #68](agents/WORKFLOW_IMPROVEMENT_FINDINGS.md) — per-stage token split of the 27 November Claude Code workflows and where to improve, in order of measured size.
 
 - [RFS Agentic Workflows presentation](presentations/RFS_Agentic_Workflows.html) — recovered HTML presentation updated with the token analyst, workflow usage history and improvement flags.
+- [Agentic development additions](presentations/AGENTIC_DEVELOPMENT_ADDITIONS.md) — proposed presentation content highlighting safeguards, worked examples and results.
 
 - [Dedicated token-usage analyst #68](agents/TOKEN_USAGE_ANALYST.md) — persistent local workflow usage records, task-model routes and evidence-backed improvement flags; execution/coverage limits are explicit.
 
