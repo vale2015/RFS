@@ -8,6 +8,7 @@ on:
       - supabase/schema_snapshot.sql
       - supabase/verify_access.sql
       - supabase/verify_staff_registration.sql
+      - supabase/verify_staff_shifts.sql
       - supabase/seed/**
   pull_request:
     paths:
@@ -16,6 +17,7 @@ on:
       - supabase/schema_snapshot.sql
       - supabase/verify_access.sql
       - supabase/verify_staff_registration.sql
+      - supabase/verify_staff_shifts.sql
       - supabase/seed/**
   workflow_dispatch:
 
@@ -130,6 +132,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/verify_staff_chat_actions.sql
       - name: Verify staff registration schema (#81)
         run: psql -v ON_ERROR_STOP=1 -f supabase/verify_staff_registration.sql
+      - name: Verify staff shifts schema (#84 P1)
+        run: psql -v ON_ERROR_STOP=1 -f supabase/verify_staff_shifts.sql
       - name: Verify contract migration mapped the synthetic accounts (#81 P6)
         run: |
           psql -v ON_ERROR_STOP=1 <<'SQL'

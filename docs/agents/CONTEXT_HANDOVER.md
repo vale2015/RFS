@@ -1,5 +1,15 @@
 # RFS current handover
 
+## 2026-12-01 checkpoint: #84 P1 reviewed (session handover)
+
+- #84 is Partial (FULL tier) on branch `feat/84-documents-payslips`.
+- P1 (`staff_shifts` migration, verify script, README, snapshot, CI step) passed RFS-DB-REVIEW and is committed on the branch only.
+- It is **not on main**. Merging to main auto-applies the migration to live Supabase, so merge only after P2 and P3 pass review.
+- Review notes to fold in before the merge are in the plan: lock_timeout, verify-by-name, P2 rounding and the 24:00 end time.
+- Next: P2 backend (see `docs/product/STAFF_DOCUMENTS_PAYSLIPS_84_PLAN.md`).
+- PM decision pending: whether the backend reviewer also covers the security own-data checks, or a separate rfs-security-reviewer runs.
+- Trello card #84 is still in READY. Move it to IN PROGRESS at the next handoff.
+
 ## 1 December - #81 Done (PM acceptance), #84 READY
 
 - PM said "mark #81 done" on 1 December 2026. Recorded as acceptance including the residual risks: no antivirus scan of uploads; chat sensitive-input guard can miss unusual formats; retention purge is a separate future task; a crash mid-upload can leave one unreferenced storage object.

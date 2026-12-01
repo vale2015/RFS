@@ -211,6 +211,19 @@ before `20261130120000` and runs the script. Rollback
 SQL is in the header comments of both migrations; dropping the two new tables
 deletes their data.
 
+## #84 staff shifts migration (P1, repository only)
+
+`20261202120000_staff_shifts_84.sql` adds the server-only `staff_shifts` table (assigned
+shifts used to compute demonstration payslips; payslips are not stored): `user_id` and
+`staff_role_id` RESTRICT, `created_by` SET NULL, `UNIQUE (user_id, shift_date, start_time)`,
+an index on `(user_id, shift_date)`, and CHECKs keeping `hours` within (0, 16] and equal
+to `end_time - start_time` rounded to 2 decimals. Overnight shifts are rejected
+(`end_time > start_time`); a shift across midnight is entered as two rows. RLS is on with
+no policy and no client grants. Purely additive; rollback is `DROP TABLE public.staff_shifts`
+(destroys its rows). It is not applied to the live project, and merging it to `main`
+auto-applies it, so that needs the coordinator's approval. Verify with
+[`verify_staff_shifts.sql`](verify_staff_shifts.sql) (run by the migration-replay workflow).
+
 ## #81 staff registration contract migration and local seed (P6, repository only)
 
 `20261201120000_staff_registration_81_contract.sql` is the contract step. It
