@@ -14,3 +14,6 @@ supabase/.temp/
 .workflow-usage/
 
 .claude/settings.local.json
+
+# Generated fictitious sample PDFs for the #81 local seed.
+.local/

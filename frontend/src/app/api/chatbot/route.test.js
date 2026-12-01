@@ -184,3 +184,117 @@ test("today's bookings use a bounded, protected backend summary", async () => {
   expect((await response.json()).text).toContain("2 bookings for 5 booked covers");
   expect(fetch.mock.calls[1][0]).toBe(`${backendUrl}/booking/today-summary`);
 });
+
+// ---- #81 P5: sensitive-input guard (plan section 2.7) -------------------------------------------------
+
+function withContext(value, context) {
+  return new Request("https://app.example/api/chatbot", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: "https://app.example" },
+    body: JSON.stringify({ message: value, context }),
+  });
+}
+
+const BLOCKED_REPLY = "For privacy, enter personal details in the secure staff fields below, not in the chat message.";
+const always = [
+  ["a passport number near the word passport", "my passport is TEST12345"],
+  ["a bare passport number", "TEST12345"],
+  ["a number near document number", "document number 123456789"],
+  ["a National Insurance number", "AB 12 34 56 C"],
+  ["a National Insurance number without spaces", "ab123456c"],
+  ["a passport number with full-width characters", "ＴＥＳＴ１２３４５"],
+  ["a passport number split by a zero-width space", "TEST​12345"],
+];
+const draftOnly = [
+  ["a dd/mm/yyyy date of birth", "12/04/1990"],
+  ["a yyyy-mm-dd date of birth", "1990-04-12"],
+  ["a dd-mm-yyyy date of birth", "12-04-1990"],
+  ["a dd.mm.yyyy date of birth", "12.04.1990"],
+  ["a spelled-out date of birth", "12 April 1990"],
+  ["a date of birth with a zero-width space", "12​/04/1990"],
+  ["a UK postcode", "SW1A 1AA"],
+  ["a UK postcode without a space", "sw1a1aa"],
+  ["a postcode inside a sentence", "she is based near E1 6AN now"],
+];
+
+test.each([...always, ...draftOnly])("the guard blocks %s before any model or backend call", async (_label, text) => {
+  cloudflareModelAvailable.mockReturnValue(true);
+  const spies = ["log", "info", "warn", "error", "debug"].map((name) => vi.spyOn(console, name).mockImplementation(() => {}));
+  const response = await POST(withContext(text, { staff_draft: true }));
+  const body = await response.json();
+  expect(response.status).toBe(200);
+  expect(body).toEqual({ text: BLOCKED_REPLY, category: "sensitive_input_blocked", workspace: "staff" });
+  expect(JSON.stringify(body)).not.toContain(text.replace(/​/g, "").slice(-6));
+  expect(classifyWithCloudflare).not.toHaveBeenCalled();
+  expect(fetch).toHaveBeenCalledTimes(1); // manager verification only; no staff search, budget or business call
+  spies.forEach((spy) => expect(spy).not.toHaveBeenCalled());
+  spies.forEach((spy) => spy.mockRestore());
+});
+
+test.each([
+  ["a postcode after lives at", "she lives at E1 6AN now"],
+  ["a date of birth after born", "he was born 12/04/1990"],
+  ["a date of birth after DOB", "dob 1-Feb-1990"],
+])("without the draft flag a personal-detail cue still blocks %s", async (_label, text) => {
+  const response = await POST(withContext(text, { staff_draft: false }));
+  expect((await response.json()).category).toBe("sensitive_input_blocked");
+  expect(classifyWithCloudflare).not.toHaveBeenCalled();
+  expect(fetch).toHaveBeenCalledTimes(1); // manager verification only
+});
+
+test.each(draftOnly)("without the draft flag the guard does not block %s", async (_label, text) => {
+  fetch.mockResolvedValue(ok({ user: { id: 7, role: "manager" }, success: true, data: {} }));
+  const body = await (await POST(withContext(text, { staff_draft: false }))).json().catch(() => ({}));
+  expect(body.category).not.toBe("sensitive_input_blocked");
+});
+
+test.each([
+  ["a booking date", "book a table for 4 on 2026-12-05"],
+  ["a staff search", "find staff Sam"],
+  ["a report date", "report for 01/11/2026"],
+  ["a rota request", "rota for next week"],
+  ["a recent date written in words", "bookings on 5 December 2026"],
+  ["a short code", "table A12"],
+])("the guard leaves %s on its normal route even while a staff draft is active", async (_label, text) => {
+  fetch.mockResolvedValue(ok({ user: { id: 7, role: "manager" }, success: true, data: {} }));
+  const response = await POST(withContext(text, { staff_draft: true }));
+  const body = await response.json().catch(() => ({}));
+  expect(body.category).not.toBe("sensitive_input_blocked");
+});
+
+test.each([
+  ["a report id", "show report id 123456"],
+  ["a saved report download", "download report id 1234567 as pdf"],
+  ["a bare report number", "show report 123456"],
+])("the guard allows %s introduced as a report reference", async (_label, text) => {
+  fetch.mockResolvedValue(ok({ user: { id: 7, role: "manager" }, success: true, data: {} }));
+  const body = await (await POST(withContext(text, { staff_draft: false }))).json().catch(() => ({}));
+  expect(body.category).not.toBe("sensitive_input_blocked");
+});
+
+test.each([
+  ["a spaced passport", "his passport is 1234 5678 9"],
+  ["a passport beside a report word", "passport report 123456789"],
+  ["a look-alike letter National Insurance number", "АВ123456С"],
+  ["a US-style date of birth", "born 03/25/1990"],
+  ["a postcode with extra spaces", "SW1A    1AA"],
+])("the guard blocks %s", async (_label, text) => {
+  const response = await POST(withContext(text, { staff_draft: true }));
+  expect((await response.json()).category).toBe("sensitive_input_blocked");
+});
+
+test("the staff_draft context flag must be a strict boolean", async () => {
+  for (const flag of ["true", 1, null, {}]) {
+    expect((await POST(withContext("hello", { staff_draft: flag }))).status).toBe(400);
+  }
+  expect((await POST(withContext("hello", { staff_draft: false }))).status).not.toBe(400);
+});
+
+test("staff field values and documents never reach the AI model", async () => {
+  cloudflareModelAvailable.mockReturnValue(true);
+  classifyWithCloudflare.mockResolvedValue("unknown");
+  fetch.mockResolvedValue(ok({ user: { id: 7, role: "manager" }, allowed: true }));
+  await POST(withContext("what shift suits my new hire Ann Cook of TEST12345 tomorrow", { staff_draft: true }));
+  for (const call of classifyWithCloudflare.mock.calls) expect(JSON.stringify(call)).not.toMatch(/TEST12345|Ann Cook/);
+  expect(fetch.mock.calls.some(([url]) => /signed-url|\/documents/.test(String(url)))).toBe(false);
+});

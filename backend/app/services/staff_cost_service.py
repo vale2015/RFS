@@ -4,8 +4,11 @@ from sqlalchemy import text
 
 from app.db.dbcon import SessionLocal
 from app.ml.pipelines.predict_pipeline import prediction_demand
+from app.services.staffing_calculation_service import effective_hourly_rate, find_costing_role
 
-# Map staffing rule columns to the operational roles stored in the staff_roles table.
+# Legacy name/department fallback for the staffing rule columns. #81 costs by
+# staff_roles.costing_key first (see find_costing_role); this map is the
+# one-release fallback for rows that have no costing_key yet.
 ROLE_MAP = {
     "kitchen_staff": {"department": "Kitchen", "role_name": "Chef"},
     "floor_staff": {"department": "Floor", "role_name": "Waiter"},
@@ -50,7 +53,10 @@ def _get_all_staff_roles(db):
                 role_name,
                 department,
                 hourly_rate,
-                standard_shift_hours
+                standard_shift_hours,
+                costing_key,
+                pay_type,
+                annual_salary
             FROM public.staff_roles
         """)
     ).mappings().all()
@@ -237,16 +243,14 @@ def generate_staff_cost_forecast(days_ahead=7, selected_date=None):
                     if required_staff <= 0:
                         continue
 
-                    role = staff_roles.get(
-                        (role_info["role_name"], role_info["department"])
-                    )
+                    role = find_costing_role(staff_roles, staff_key)
+                    hourly_rate = effective_hourly_rate(role) if role else None
 
-                    if not role:
+                    if not role or hourly_rate is None:
                         raise ForecastRunError(
                             "A required staff role is missing; the active run was not changed."
                         )
 
-                    hourly_rate = float(role.get("hourly_rate", 0) or 0)
                     shift_hours = float(role.get("standard_shift_hours", 0) or 0)
                     estimated_cost = round(
                         required_staff * hourly_rate * shift_hours,

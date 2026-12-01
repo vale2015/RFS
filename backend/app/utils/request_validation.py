@@ -21,7 +21,7 @@ MAX_DOCUMENT_FILE_BYTES = 4 * 1024 * 1024
 MAX_DOCUMENT_UPLOAD_BODY_BYTES = MAX_DOCUMENT_FILE_BYTES + 64 * 1024
 # Flask endpoint names (blueprint.view) allowed the upload limit. P3 must
 # name its upload view exactly this; adding entries needs security review.
-DOCUMENT_UPLOAD_ENDPOINTS = frozenset({"staff.upload_staff_document"})
+DOCUMENT_UPLOAD_ENDPOINTS = frozenset({"staff.upload_staff_document", "staff.chat_upload_document"})
 
 # Plausible calendar window for any date accepted from a client.
 MIN_REQUEST_DATE = date(2000, 1, 1)

@@ -44,7 +44,9 @@ def get_all_staffing_rules_service():
                     id,
                     role_name,
                     department,
-                    hourly_rate,
+                    CASE WHEN pay_type = 'fixed' THEN NULL ELSE hourly_rate END AS hourly_rate,
+                    pay_type,
+                    annual_salary,
                     standard_shift_hours
                 FROM public.staff_roles
                 ORDER BY department ASC, role_name ASC

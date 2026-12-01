@@ -8,6 +8,7 @@ on:
       - supabase/schema_snapshot.sql
       - supabase/verify_access.sql
       - supabase/verify_staff_registration.sql
+      - supabase/seed/**
   pull_request:
     paths:
       - .github/workflows/migration-replay.yml
@@ -15,6 +16,7 @@ on:
       - supabase/schema_snapshot.sql
       - supabase/verify_access.sql
       - supabase/verify_staff_registration.sql
+      - supabase/seed/**
   workflow_dispatch:
 
 permissions:
@@ -64,6 +66,18 @@ jobs:
           INSERT INTO public.staff_roles (role_name, department, hourly_rate, standard_shift_hours)
           VALUES ('Chef', 'Kitchen', 14, 8), ('Waiter', 'Floor', 12, 6),
                  ('Bartender', 'Bar', 12.5, 6), ('Supervisor', 'Management', 16, 8);
+          SQL
+                ;;
+              *20261201120000_*)
+                echo "Inserting synthetic pre-contract accounts (a manager on the Chef role, a supervisor and a staff member without job roles)"
+                psql -v ON_ERROR_STOP=1 <<'SQL'
+          INSERT INTO public.users (full_name, email, password_hash, role, status, staff_role_id)
+          VALUES ('Replay manager', 'replay-manager@example.invalid', 'not-a-login', 'manager', 'active',
+                  (SELECT id FROM public.staff_roles WHERE role_name = 'Chef')),
+                 ('Replay supervisor', 'replay-supervisor@example.invalid', 'not-a-login', 'supervisor', 'active', NULL),
+                 ('Replay waiter', 'replay-waiter@example.invalid', 'not-a-login', 'staff', 'active',
+                  (SELECT id FROM public.staff_roles WHERE role_name = 'Waiter')),
+                 ('Replay unassigned', 'replay-unassigned@example.invalid', 'not-a-login', 'staff', 'active', NULL);
           SQL
                 ;;
             esac
@@ -116,6 +130,50 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/verify_staff_chat_actions.sql
       - name: Verify staff registration schema (#81)
         run: psql -v ON_ERROR_STOP=1 -f supabase/verify_staff_registration.sql
+      - name: Verify contract migration mapped the synthetic accounts (#81 P6)
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          BEGIN
+            IF (SELECT r.role_name FROM public.users u JOIN public.staff_roles r ON r.id = u.staff_role_id
+                WHERE u.email = 'replay-manager@example.invalid') <> 'Restaurant Manager'
+               OR (SELECT r.role_name FROM public.users u JOIN public.staff_roles r ON r.id = u.staff_role_id
+                   WHERE u.email = 'replay-supervisor@example.invalid') <> 'Supervisor'
+               OR (SELECT r.role_name FROM public.users u JOIN public.staff_roles r ON r.id = u.staff_role_id
+                   WHERE u.email = 'replay-waiter@example.invalid') <> 'Waiter'
+               OR (SELECT staff_role_id FROM public.users WHERE email = 'replay-unassigned@example.invalid') IS NOT NULL THEN
+              RAISE EXCEPTION 'Contract account mapping is wrong';
+            END IF;
+            IF (SELECT count(*) FROM public.staff_account_audit WHERE action = 'staff_role_contract_81') <> 2 THEN
+              RAISE EXCEPTION 'Expected 2 contract audit rows';
+            END IF;
+          END $$;
+          SQL
+      - name: Seed fictitious staff twice (local replay database only, P6)
+        run: |
+          set -eu
+          if psql -v ON_ERROR_STOP=1 -1 -f supabase/seed/staff_81_fictitious.sql; then
+            echo "Seed must refuse without the loader guard"; exit 1
+          fi
+          for run in 1 2; do
+            psql -v ON_ERROR_STOP=1 -1 <<'SQL'
+          SELECT set_config('app.seed81_local', 'LOCAL_ONLY', false);
+          SELECT set_config('app.seed81_allow_users', 'yes', false);
+          \i supabase/seed/staff_81_fictitious.sql
+          SQL
+          done
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          BEGIN
+            IF (SELECT count(*) FROM public.users WHERE email LIKE 'staff81.__@example.invalid') <> 15
+               OR (SELECT count(*) FROM public.staff_profiles WHERE passport_number ~ '^TEST0000[0-9]{2}$') <> 15
+               OR (SELECT count(*) FROM public.staff_documents WHERE original_filename LIKE 'FICTITIOUS_SAMPLE_%' AND state = 'stored') <> 74
+               OR EXISTS (SELECT 1 FROM public.users WHERE email LIKE 'staff81.__@example.invalid' AND status <> 'inactive')
+               OR (SELECT count(DISTINCT staff_role_id) FROM public.users WHERE email LIKE 'staff81.__@example.invalid') <> 15 THEN
+              RAISE EXCEPTION 'Fictitious seed result is wrong or not idempotent';
+            END IF;
+          END $$;
+          SQL
       - name: Verify forecast snapshots cannot be rewritten
         run: |
           psql -v ON_ERROR_STOP=1 <<'SQL'

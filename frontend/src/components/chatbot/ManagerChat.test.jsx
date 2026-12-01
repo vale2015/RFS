@@ -225,16 +225,16 @@ test("new chat cancels the protected draft and staff details never enter the gen
   await screen.findByText("Weather ready.");
   await user.type(screen.getByRole("textbox", { name: "Your message" }), "register staff");
   await user.click(screen.getByRole("button", { name: "Send" }));
-  await user.type(await screen.findByRole("textbox", { name: "Full name" }), "Private Example");
+  await user.type(await screen.findByRole("textbox", { name: "Email" }), "private@example.test");
   await user.click(screen.getByRole("button", { name: "Continue" }));
-  await screen.findByRole("textbox", { name: "Email" });
+  await screen.findByRole("textbox", { name: "Given name" });
   expect(screen.queryByRole("textbox", { name: "Your message" })).not.toBeInTheDocument();
   expect(document.querySelector(".manager-chat-message.manager-chat-user")).toBeNull();
   await user.click(screen.getByRole("button", { name: "New chat" }));
   await screen.findByRole("textbox", { name: "Your message" });
   expect(fetch.mock.calls.filter(([, options]) => options.method === "DELETE")).toHaveLength(1);
   expect(fetch.mock.calls.some(([url, options]) => url === "/api/chatbot" && options.method === "POST")).toBe(false);
-  expect(screen.queryByText("Private Example")).not.toBeInTheDocument();
+  expect(screen.queryByText("private@example.test")).not.toBeInTheDocument();
 });
 
 test.each(["Cancel staff change", "Finish"])("%s returns focus to the general composer", async (exitButton) => {
@@ -336,4 +336,24 @@ test("Manage staff shortcut restores existing review without creating or cancell
   await screen.findByRole("heading", { name: "Account details" });
   expect(screen.getByLabelText("Password", { exact: true })).toHaveValue("");
   expect(fetch.mock.calls.every(([, options]) => !options?.method || options.method === "GET")).toBe(true);
+});
+
+test("after staff management is opened the guard also applies to free chat text, and a fresh chat relaxes it", async () => {
+  const user = userEvent.setup();
+  fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ conversation_enabled: true, weather: { text: "Weather ready." } }) });
+  render(<ManagerChat />);
+  await user.click(screen.getByRole("button", { name: "Open RFS assistant" }));
+  await screen.findByText("Weather ready.");
+  await user.type(screen.getByRole("textbox", { name: "Your message" }), "manage staff");
+  await user.click(screen.getByRole("button", { name: "Send" }));
+  await user.click(await screen.findByRole("button", { name: "Other staff controls" }));
+  await screen.findByText("Secure staff workspace");
+  const posts = () => fetch.mock.calls.filter(([url, options]) => url === "/api/chatbot" && options?.method === "POST");
+  for (const text of ["her birthday is 12/04/1990", "she lives at SW1A  1AA", "passport 1234 5678 9"]) {
+    await user.type(screen.getByRole("textbox", { name: "Your message" }), text);
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    expect(await screen.findAllByText(/enter personal details in the secure staff fields/)).not.toHaveLength(0);
+    expect(screen.queryByText(text)).not.toBeInTheDocument();
+  }
+  expect(posts()).toHaveLength(0);
 });

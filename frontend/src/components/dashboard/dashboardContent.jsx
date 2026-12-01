@@ -1,7 +1,9 @@
 "use client";
 
 import { Suspense } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { hasPermission, PERMISSIONS } from "@/lib/permissions";
 import SummaryCard from "@/components/dashboard/summaryCard";
 import BookingsTrend from "@/components/charts/BookingsTrend";
 import StaffingOverviewChart from "@/components/charts/StaffingOverviewChart";
@@ -75,6 +77,18 @@ function DashboardContentInner({ user }) {
   </>;
 }
 
+// Roles without view_dashboard (for example Kitchen and Front of house staff) never mount the business widgets,
+// so no restricted dashboard API is called and no 403 is produced.
+function WelcomeCard({ user }) {
+  const firstName = user?.full_name?.trim().split(/\s+/)[0] || "there";
+  return <section className="dashboard-panel rfs-dashboard-state rfs-welcome-card" aria-labelledby="rfs-welcome-title">
+    <h1 id="rfs-welcome-title">Welcome, {firstName}</h1>
+    <p>You are signed in to the Restaurant Forecasting System. Your profile shows your account and role details.</p>
+    <Link className="rfs-page-action" href="/dashboard/profile">Go to my profile</Link>
+  </section>;
+}
+
 export default function DashboardContent({ user }) {
+  if (!hasPermission(user, PERMISSIONS.VIEW_DASHBOARD)) return <WelcomeCard user={user} />;
   return <Suspense fallback={<p className="dashboard-panel rfs-dashboard-state">Loading restaurant data…</p>}><DashboardContentInner user={user} /></Suspense>;
 }

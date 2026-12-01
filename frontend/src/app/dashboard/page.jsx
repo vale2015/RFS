@@ -60,9 +60,5 @@ export default async function DashboardPage() {
     redirect("/");
   }
 
-  if (user.role === "staff") {
-    redirect("/dashboard/profile");
-  }
-
   return <DashboardContent user={user} />;
 }

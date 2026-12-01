@@ -406,24 +406,29 @@ def test_report_too_large_still_returns_report_too_large(client, monkeypatch):
 
 # ---- staff and profile -------------------------------------------------
 
-VALID_REGISTRATION = {"full_name": "Sam Cook", "email": "sam@example.com", "password": "a long private password",
-                      "password_confirmation": "a long private password", "application_role": "staff",
-                      "staff_role_id": "2"}
+# #81 P3: access follows the job role and every personal/employment field is mandatory.
+VALID_REGISTRATION = {"given_name": "Sam", "family_name": "Cook", "email": "sam@example.com",
+                      "password": "a long private password", "password_confirmation": "a long private password",
+                      "staff_role_id": "2", "date_of_birth": "1995-04-12", "passport_number": "TEST000001",
+                      "address_line1": "1 Example Street", "city": "Testville", "postcode": "SW1A 1AA",
+                      "start_date": "2026-12-01", "salary_type": "hourly", "salary_amount": "13.25",
+                      "probation_months": 3}
 
 
 def test_staff_registration_accepts_frontend_payload(client, monkeypatch):
-    monkeypatch.setattr(staff_controller, "register_staff", lambda values, actor: {"staff": {"id": 9}})
+    monkeypatch.setattr(staff_controller, "create_staff_with_profile", lambda values, actor: {"staff": {"id": 9}})
     assert client.post("/api/staff/registrations", json=VALID_REGISTRATION, headers=AUTH).status_code == 201
 
 
 @pytest.mark.parametrize("change", [
-    {"extra": 1}, {"full_name": "S"}, {"full_name": "n" * 121}, {"full_name": 5},
+    {"extra": 1}, {"given_name": ""}, {"given_name": "n" * 101}, {"given_name": 5},
     {"email": "e" * 250 + "@example.com"}, {"email": "not-an-email"},
     {"password": "short", "password_confirmation": "short"}, {"staff_role_id": "abc"},
-    {"application_role": "root"},
+    {"application_role": "root"}, {"full_name": "Sam Cook"}, {"passport_number": "12"},
+    {"date_of_birth": "12/04/1995"}, {"salary_amount": "-1"}, {"probation_months": 13},
 ])
 def test_staff_registration_rejects_malformed_input(client, monkeypatch, change):
-    monkeypatch.setattr(staff_controller, "register_staff", unreachable)
+    monkeypatch.setattr(staff_controller, "create_staff_with_profile", unreachable)
     response = client.post("/api/staff/registrations", json={**VALID_REGISTRATION, **change}, headers=AUTH)
     assert response.status_code == 400
     assert response.get_json()["error"]["code"] == "INVALID_STAFF_FIELDS"
@@ -431,8 +436,8 @@ def test_staff_registration_rejects_malformed_input(client, monkeypatch, change)
 
 @pytest.mark.parametrize("body", [[], "x", None, {}])
 def test_staff_writes_reject_non_object_bodies(client, monkeypatch, body):
-    monkeypatch.setattr(staff_controller, "register_staff", unreachable)
-    monkeypatch.setattr(staff_controller, "update_staff", unreachable)
+    monkeypatch.setattr(staff_controller, "create_staff_with_profile", unreachable)
+    monkeypatch.setattr(staff_controller, "update_staff_profile", unreachable)
     monkeypatch.setattr(staff_controller, "change_staff_status", unreachable)
     for method, path in (("post", "/api/staff/registrations"), ("patch", "/api/staff/3"),
                          ("patch", "/api/staff/3/status")):
@@ -442,10 +447,12 @@ def test_staff_writes_reject_non_object_bodies(client, monkeypatch, body):
 
 
 def test_staff_update_and_status_unknown_fields_and_valid_payload(client, monkeypatch):
-    monkeypatch.setattr(staff_controller, "update_staff", lambda uid, values, actor: {"id": uid})
+    monkeypatch.setattr(staff_controller, "update_staff_profile", lambda uid, values, version, actor: {"id": uid})
     monkeypatch.setattr(staff_controller, "change_staff_status", lambda uid, status, actor: {"id": uid})
-    frontend_edit = {"full_name": "Alex Example", "application_role": "staff", "staff_role_id": ""}
+    frontend_edit = {"given_name": "Alex", "staff_role_id": 2, "expected_updated_at": "2026-12-01T10:00:00+00:00"}
     assert client.patch("/api/staff/3", json=frontend_edit, headers=AUTH).status_code == 200
+    assert client.patch("/api/staff/3", json={**frontend_edit, "application_role": "staff"}, headers=AUTH).status_code == 400
+    assert client.patch("/api/staff/3", json={"given_name": "Alex"}, headers=AUTH).status_code == 400
     assert client.patch("/api/staff/3", json={**frontend_edit, "status": "active"}, headers=AUTH).status_code == 400
     assert client.patch("/api/staff/3/status", json={"status": "suspended"}, headers=AUTH).status_code == 200
     assert client.patch("/api/staff/3/status", json={"status": "active", "x": 1}, headers=AUTH).status_code == 400

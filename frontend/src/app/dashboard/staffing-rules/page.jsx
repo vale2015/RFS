@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { API_BASE } from "@/lib/api";
+import { formatRolePay } from "@/lib/staff-profile.mjs";
 
 
 // Display staffing rules and operational role data.
@@ -156,7 +157,7 @@ export default function StaffingRulesPage({ embedded = false }) {
                   <tr>
                     <th scope="col">Role Name</th>
                     <th scope="col">Department</th>
-                    <th scope="col">Hourly Rate</th>
+                    <th scope="col">Pay</th>
                     <th scope="col">Standard Shift Hours</th>
                   </tr>
                 </thead>
@@ -167,7 +168,7 @@ export default function StaffingRulesPage({ embedded = false }) {
                       <tr key={role.id}>
                         <td>{role.role_name}</td>
                         <td>{role.department}</td>
-                        <td>£{Number(role.hourly_rate).toFixed(2)}</td>
+                        <td>{formatRolePay(role)}</td>
                         <td>{Number(role.standard_shift_hours).toFixed(2)}</td>
                       </tr>
                     ))

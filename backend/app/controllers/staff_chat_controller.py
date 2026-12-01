@@ -8,7 +8,10 @@ from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.exceptions import RequestEntityTooLarge
 
 from app.services.auth_rate_limit_service import reserve_chat_model_attempt, reserve_staff_chat_attempt
+from app.services.document_storage_service import DocumentStorageError
+from app.services.staff_audit_events import DOCUMENT_TYPES
 from app.services.staff_service import DuplicateStaff, StaffConflict, StaffNotFound
+from app.utils.file_validation import MAX_DOCUMENT_BYTES, FileValidationError, validate_document_upload
 from app.services.staff_chat_service import (
     cancel_action,
     confirm_action,
@@ -18,6 +21,7 @@ from app.services.staff_chat_service import (
     lookup_staff,
     patch_action,
     review_action,
+    store_action_document,
     StaffChatForbidden,
 )
 from app.services.staff_validation_service import StaffValidationError
@@ -44,6 +48,10 @@ def _respond(function, success=200):
         return _response({"error": {"code": "INVALID_STAFF_FIELDS", "message": "Check the highlighted fields.", "fields": error.fields}}, 400)
     except DuplicateStaff as error:
         return _response({"error": {"code": "DUPLICATE_EMAIL", "message": str(error)}}, 409)
+    except FileValidationError as error:
+        return _response({"error": {"code": error.code, "message": error.message}}, 413 if error.code == "FILE_TOO_LARGE" else 400)
+    except DocumentStorageError as error:
+        return _response({"error": {"code": error.code, "message": error.message}}, 503 if error.code == "STORAGE_NOT_CONFIGURED" else 502)
     except StaffConflict as error:
         return _response({"error": {"code": "STAFF_CONFLICT", "message": str(error)}}, 409)
     except StaffNotFound:
@@ -120,6 +128,23 @@ def cancel_controller(action_id):
         _no_body()
         return cancel_action(action_id, g.current_user["id"])
     return _respond(action)
+
+
+def upload_document_controller(action_id):
+    """Multipart upload of one document into the actor's own draft (4 MB; validated before storage)."""
+    def action():
+        files = request.files.getlist("file")
+        if (request.mimetype != "multipart/form-data" or len(files) != 1 or set(request.files) != {"file"}
+                or not set(request.form) <= {"doc_type"}):
+            raise StaffValidationError({"body": "Send one file and a document type as a multipart upload."})
+        doc_type = request.form.get("doc_type")
+        if doc_type not in DOCUMENT_TYPES:
+            raise StaffValidationError({"doc_type": "Choose a supported document type."})
+        upload = files[0]
+        data = upload.stream.read(MAX_DOCUMENT_BYTES + 1)
+        validated = validate_document_upload(data, upload.mimetype, upload.filename)
+        return store_action_document(action_id, g.current_user["id"], doc_type, data, validated)
+    return _respond(action, 201)
 
 
 def model_budget_controller():
