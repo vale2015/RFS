@@ -121,7 +121,7 @@ function SidebarContent({ today }) {
   // The main dashboard displays a monthly summary.
   const isDashboardPage = pathname === "/dashboard";
   const isLocalEventsPage = pathname === "/dashboard/local-events";
-  const isAccountPage = ["/dashboard/staff", "/dashboard/profile", "/dashboard/settings", "/dashboard/staffing-rules"].includes(pathname);
+  const isAccountPage = ["/dashboard/staff", "/dashboard/profile", "/dashboard/settings", "/dashboard/staffing-rules", "/dashboard/personal-documents", "/dashboard/payslips", "/dashboard/staff-shifts"].includes(pathname);
   const isReportHistoryPage = pathname.startsWith("/dashboard/reports/history");
   const isDateIndependentPage = isDashboardPage || isLocalEventsPage || isAccountPage || isReportHistoryPage || pathname === "/dashboard/forecast-accuracy";
 
@@ -232,7 +232,7 @@ function SidebarContent({ today }) {
    * single-day pages.
    */
   const withDate = (href) => {
-    if (["/dashboard","/dashboard/local-events","/dashboard/forecast-accuracy","/dashboard/staff","/dashboard/profile","/dashboard/settings","/dashboard/staffing-rules","/dashboard/reports/history"].includes(href)) {
+    if (["/dashboard","/dashboard/local-events","/dashboard/forecast-accuracy","/dashboard/staff","/dashboard/profile","/dashboard/settings","/dashboard/staffing-rules","/dashboard/personal-documents","/dashboard/payslips","/dashboard/staff-shifts","/dashboard/reports/history"].includes(href)) {
       return href;
     }
 
@@ -291,6 +291,24 @@ function SidebarContent({ today }) {
         icon: "reports",
         href: "/dashboard/reports",
         permission: PERMISSIONS.VIEW_REPORTS,
+      },
+      {
+        label: "Personal Documents",
+        icon: "documents",
+        href: "/dashboard/personal-documents",
+        permission: PERMISSIONS.VIEW_OWN_DOCUMENTS,
+      },
+      {
+        label: "Payslips",
+        icon: "payslips",
+        href: "/dashboard/payslips",
+        permission: PERMISSIONS.VIEW_OWN_PAYSLIPS,
+      },
+      {
+        label: "Staff Shifts",
+        icon: "shifts",
+        href: "/dashboard/staff-shifts",
+        permission: PERMISSIONS.VIEW_STAFF_SHIFTS,
       },
       {
         label: "Settings",

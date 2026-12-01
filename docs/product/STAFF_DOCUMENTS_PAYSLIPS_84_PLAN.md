@@ -77,3 +77,10 @@ Fold these into P2, or into a small P1 follow-up before the merge to main, since
 - Before P4: `hours_between` in `staff_payroll_service.py` drops seconds. P4 demo shifts must use whole-minute times (or the function must reject seconds).
 - PM to confirm: salaried staff get a payslip only in months that have shifts.
 - Payslip SQL was tested only against the in-memory fake; P4 live checks cover Postgres. Non-Latin names may render as boxes in the PDF.
+- PM decision (1 December 2026): keep payslips only for months with shifts, including for salaried staff.
+
+## P3 review notes (1 December 2026, frontend review passed after one rework cycle)
+
+- Attempt 1 found two defects: duplicate Download buttons for superseded documents in the Management view, and Staff Shifts period errors that highlighted no field. A smaller finding: the previous person's data stayed visible after a person switch. All three were fixed in attempt 2.
+- Result: test:components 151/151, test:unit 61/61, lint 0 errors, `npm run build` passed.
+- Open: no browser, responsive or keyboard check yet (P4 live checks). Superseded rows are filtered in the browser only. A download started before a person switch can still finish.
