@@ -208,3 +208,125 @@ test("a non-Management user behind the permission gate sees no data and no reque
   expect(fetchMock).not.toHaveBeenCalled();
   vi.unstubAllGlobals();
 });
+
+test("#87 staff View their own document in a dialog with view mode, trap focus and return it on Close", async () => {
+  useSession.mockReturnValue({ user: staffUser });
+  const ownApi = { list: vi.fn().mockResolvedValue({ documents: [{ ...doc, content_type: "image/png" }] }), signedUrl: vi.fn().mockResolvedValue({ url: "https://files.example.invalid/v" }) };
+  render(<PersonalDocuments ownApi={ownApi} managerApi={{}} />);
+  const trigger = await screen.findByRole("button", { name: "View Passport" });
+  expect(screen.getByRole("button", { name: "Download Passport" })).toBeInTheDocument();
+  await userEvent.click(trigger);
+  expect(ownApi.signedUrl).toHaveBeenCalledWith(null, "d1", "view");
+  const dialog = await screen.findByRole("dialog", { name: "Passport" });
+  expect(dialog).toHaveAttribute("aria-modal", "true");
+  expect(within(dialog).getByRole("img", { name: "Passport" })).toHaveAttribute("src", "https://files.example.invalid/v");
+  expect(within(dialog).getByRole("button", { name: "Close" })).toHaveFocus();
+  await userEvent.tab();
+  expect(dialog).toContainElement(document.activeElement);
+  await userEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+  await waitFor(() => expect(trigger).toHaveFocus());
+});
+
+test("#87 a PDF opens in a frame with an Open in new tab fallback, and an image that fails offers Try again with a fresh link", async () => {
+  useSession.mockReturnValue({ user: staffUser });
+  const signedUrl = vi.fn().mockResolvedValueOnce({ url: "https://files.example.invalid/1" }).mockResolvedValue({ url: "https://files.example.invalid/2" });
+  const ownApi = { list: vi.fn().mockResolvedValue({ documents: [{ ...doc, content_type: "image/jpeg" }] }), signedUrl };
+  render(<PersonalDocuments ownApi={ownApi} managerApi={{}} />);
+  await userEvent.click(await screen.findByRole("button", { name: "View Passport" }));
+  const image = await screen.findByRole("img", { name: "Passport" });
+  fireEvent.error(image);
+  expect(await screen.findByRole("alert")).toHaveTextContent("may have expired");
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(await screen.findByRole("img", { name: "Passport" })).toHaveAttribute("src", "https://files.example.invalid/2");
+  expect(signedUrl).toHaveBeenCalledTimes(2);
+});
+
+test("#87 a PDF document shows in a titled frame with an Open in new tab link", async () => {
+  useSession.mockReturnValue({ user: staffUser });
+  const ownApi = { list: vi.fn().mockResolvedValue({ documents: [{ ...doc, content_type: "application/pdf" }] }), signedUrl: vi.fn().mockResolvedValue({ url: "https://files.example.invalid/p" }) };
+  render(<PersonalDocuments ownApi={ownApi} managerApi={{}} />);
+  await userEvent.click(await screen.findByRole("button", { name: "View Passport" }));
+  expect(await screen.findByTitle("Passport")).toHaveAttribute("src", "https://files.example.invalid/p");
+  expect(screen.getByRole("link", { name: "Open in new tab" })).toHaveAttribute("href", "https://files.example.invalid/p");
+  await userEvent.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+});
+
+test("#87 an expired or refused document link shows the message on the row and View can be retried", async () => {
+  useSession.mockReturnValue({ user: staffUser });
+  const ownApi = { list: vi.fn().mockResolvedValue({ documents: [doc] }), signedUrl: vi.fn().mockRejectedValueOnce(new Error("The link could not be created.")).mockResolvedValue({ url: "https://files.example.invalid/ok" }) };
+  render(<PersonalDocuments ownApi={ownApi} managerApi={{}} />);
+  await userEvent.click(await screen.findByRole("button", { name: "View Passport" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("The link could not be created.");
+  await userEvent.click(screen.getByRole("button", { name: "View Passport" }));
+  expect(await screen.findByRole("dialog", { name: "Passport" })).toBeInTheDocument();
+});
+
+test("#87 Management View uses the Management document route for the chosen person", async () => {
+  useSession.mockReturnValue({ user: managerUser });
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ staff: [{ id: 5, full_name: "Sample Person" }] }) }));
+  const ownApi = { list: vi.fn().mockResolvedValue({ documents: [] }), signedUrl: vi.fn() };
+  const managerApi = { list: vi.fn().mockResolvedValue({ documents: [doc] }), signedUrl: vi.fn().mockResolvedValue({ url: "https://files.example.invalid/m" }) };
+  render(<PersonalDocuments ownApi={ownApi} managerApi={managerApi} />);
+  await screen.findByRole("option", { name: "Sample Person" });
+  await userEvent.selectOptions(screen.getByLabelText("Staff member"), "5");
+  await userEvent.click(await screen.findByRole("button", { name: "View Passport" }));
+  expect(managerApi.signedUrl).toHaveBeenCalledWith(5, "d1", "view");
+  expect(ownApi.signedUrl).not.toHaveBeenCalled();
+  vi.unstubAllGlobals();
+});
+
+test("#87 payslip View shows the PDF from a blob URL, releases it on close and does not save a file", async () => {
+  useSession.mockReturnValue({ user: staffUser });
+  const create = vi.fn(() => "blob:view-1"); const revoke = vi.fn();
+  vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: create, revokeObjectURL: revoke }));
+  const blob = new Blob(["%PDF"], { type: "application/pdf" });
+  const api = { list: vi.fn().mockResolvedValue(slips), download: vi.fn(), view: vi.fn().mockResolvedValue(blob) };
+  const save = vi.fn();
+  render(<Payslips api={api} save={save} />);
+  const trigger = await screen.findByRole("button", { name: "View payslip for November 2026" });
+  expect(screen.getByRole("button", { name: "Download payslip for November 2026" })).toBeInTheDocument();
+  await userEvent.click(trigger);
+  expect(api.view).toHaveBeenCalledWith(null, "2026-11");
+  const dialog = await screen.findByRole("dialog", { name: "Payslip for November 2026" });
+  expect(within(dialog).getByTitle("Payslip for November 2026")).toHaveAttribute("src", "blob:view-1");
+  expect(within(dialog).getByRole("link", { name: "Open in new tab" })).toHaveAttribute("href", "blob:view-1");
+  expect(save).not.toHaveBeenCalled();
+  await userEvent.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(revoke).toHaveBeenCalledWith("blob:view-1");
+  await waitFor(() => expect(trigger).toHaveFocus());
+  vi.unstubAllGlobals();
+});
+
+test("#87 payslip View announces a refused request (409 and generic) and Management uses the staff route", async () => {
+  useSession.mockReturnValue({ user: managerUser });
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ staff: [{ id: 5, full_name: "Sample Person" }] }) }));
+  const conflict = Object.assign(new Error("A pay rate has not been recorded for this person."), { status: 409 });
+  const api = { list: vi.fn().mockResolvedValue(slips), download: vi.fn(), view: vi.fn().mockRejectedValueOnce(conflict).mockRejectedValueOnce(new Error("Payslips unavailable.")) };
+  render(<Payslips api={api} save={vi.fn()} />);
+  await screen.findByRole("option", { name: "Sample Person" });
+  await userEvent.selectOptions(screen.getByLabelText("Staff member"), "5");
+  await userEvent.click(await screen.findByRole("button", { name: "View payslip for October 2026" }));
+  expect(api.view).toHaveBeenCalledWith(5, "2026-10");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Ask Management to record a pay rate.");
+  await userEvent.click(screen.getByRole("button", { name: "View payslip for October 2026" }));
+  expect(await screen.findByText("Payslips unavailable.")).toBeInTheDocument();
+  vi.unstubAllGlobals();
+});
+
+test("#87 the payroll API requests view mode and the inline PDF on the same routes", async () => {
+  const { ownDocumentsApi, payslipsApi } = await import("@/lib/payroll-api");
+  const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ url: "u" }), blob: async () => new Blob(["x"]) });
+  vi.stubGlobal("fetch", fetchMock);
+  await ownDocumentsApi.signedUrl(null, "d1", "view");
+  expect(fetchMock.mock.calls[0][0]).toMatch(/\/me\/documents\/d1\/signed-url$/);
+  expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ mode: "view" });
+  await ownDocumentsApi.signedUrl(null, "d1");
+  expect(fetchMock.mock.calls[1][1].body).toBeUndefined();
+  await payslipsApi.view(5, "2026-11");
+  expect(fetchMock.mock.calls[2][0]).toMatch(/\/staff\/5\/payslips\/2026-11\.pdf\?inline=1$/);
+  await payslipsApi.view(null, "2026-11");
+  expect(fetchMock.mock.calls[3][0]).toMatch(/\/me\/payslips\/2026-11\.pdf\?inline=1$/);
+  vi.unstubAllGlobals();
+});

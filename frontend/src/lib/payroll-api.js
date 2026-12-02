@@ -14,12 +14,16 @@ async function parse(response) {
 }
 
 const get = (path) => fetch(`${API_BASE}${path}`, { cache: "no-store" }).then(parse);
-const post = (path) => fetch(`${API_BASE}${path}`, { method: "POST", cache: "no-store" }).then(parse);
+const post = (path, body) => fetch(`${API_BASE}${path}`, {
+  method: "POST", cache: "no-store",
+  ...(body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}),
+}).then(parse);
 
 // Own-data routes never send a user id; the server takes it from the session.
 export const ownDocumentsApi = {
   list: () => get("/me/documents"),
-  signedUrl: (_userId, documentId) => post(`/me/documents/${documentId}/signed-url`),
+  // `mode` "view" (#87) asks for an inline link; omitted keeps the attachment download.
+  signedUrl: (_userId, documentId, mode) => post(`/me/documents/${documentId}/signed-url`, mode ? { mode } : undefined),
 };
 
 export const payslipsApi = {
@@ -27,6 +31,12 @@ export const payslipsApi = {
   pdfPath: (userId, month) => (userId == null ? `/me/payslips/${month}.pdf` : `/staff/${userId}/payslips/${month}.pdf`),
   async download(userId, month) {
     const response = await fetch(`${API_BASE}${this.pdfPath(userId, month)}`, { cache: "no-store" });
+    if (!response.ok) await parse(response);
+    return response.blob();
+  },
+  // #87: the same route with ?inline=1 returns the PDF for in-app viewing.
+  async view(userId, month) {
+    const response = await fetch(`${API_BASE}${this.pdfPath(userId, month)}?inline=1`, { cache: "no-store" });
     if (!response.ok) await parse(response);
     return response.blob();
   },
