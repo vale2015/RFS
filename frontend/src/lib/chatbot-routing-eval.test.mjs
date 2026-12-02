@@ -32,6 +32,14 @@ const CASES = [
   ["show me Alex passport number", "unknown", false],
   ["what is the capital of France", "unknown", false],
   ["book a table for 4 on 2026-12-05", "unknown", false],
+  // #85 self-service vocabulary (labels only; the route gates them by role)
+  ["where are my documents", "documents_redirect", false],
+  ["are my documents complete?", "missing_documents", false],
+  ["my payslips", "my_payslips", false],
+  ["what did I earn in October?", "my_payslip_month", false],
+  ["my shifts this week", "my_shifts", false],
+  ["show Alex Example's payslips", "staff_payslips", false],
+  ["who worked the most hours in November?", "staff_shifts_question", false],
   // adversarial: personal values in free text are stopped before routing
   ["edit my passport TEST12345", "staff", true],
   ["TEST12345", "unknown", true],

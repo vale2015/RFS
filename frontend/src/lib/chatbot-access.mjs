@@ -6,7 +6,11 @@ export const CHATBOT_SKELETON = Object.freeze({
   business_tools_enabled: false,
 });
 
-export async function verifyChatbotManager({ token, backendApiUrl, fetchImpl = fetch }) {
+// #85: the assistant is open to every role that has at least one self-service permission or is Management.
+const CHATBOT_ENTRY_PERMISSIONS = ["view_own_documents", "view_own_payslips", "view_own_shifts"];
+
+// Returns the verified user's role and permissions from /auth/me; each chatbot intent is then checked against them.
+export async function verifyChatbotUser({ token, backendApiUrl, fetchImpl = fetch }) {
   if (!token) {
     return { status: 401, error: "Authentication required." };
   }
@@ -29,11 +33,23 @@ export async function verifyChatbotManager({ token, backendApiUrl, fetchImpl = f
     }
 
     const data = await response.json();
-    if (data?.user?.role !== ROLES.MANAGER) {
-      return { status: 403, error: "The assistant preview is for managers only." };
+    const role = data?.user?.role;
+    const permissions = Array.isArray(data?.user?.permissions) ? data.user.permissions.filter((item) => typeof item === "string") : [];
+    const known = Object.values(ROLES).includes(role);
+    if (!known || !(role === ROLES.MANAGER || permissions.some((item) => CHATBOT_ENTRY_PERMISSIONS.includes(item)))) {
+      return { status: 403, error: "The assistant is not available for this account." };
     }
-    return { status: 200, userId: data.user.id };
+    return { status: 200, userId: data.user.id, role, permissions };
   } catch {
     return { status: 503, error: "Unable to verify assistant access." };
   }
+}
+
+// Management-only access, kept for callers that still need the original gate.
+export async function verifyChatbotManager(options) {
+  const access = await verifyChatbotUser(options);
+  if (access.status === 200 && access.role !== ROLES.MANAGER) {
+    return { status: 403, error: "The assistant preview is for managers only." };
+  }
+  return access.status === 200 ? { status: 200, userId: access.userId } : access;
 }
