@@ -13,7 +13,7 @@ import { ROLES } from "@/lib/permissions";
 import "react-datepicker/dist/react-datepicker.css";
 
 const PANEL_ID = "rfs-assistant-panel";
-const GREETING = "👋 Hi there! I’m your RFS Assistant! I’m here to make your day easier. Ask me about weather or local events, let me handle reports, or get help managing your staff. Just tell me what you need!";
+const GREETING = "👋 Hi there! I’m your RFS Assistant! I’m here to make your day easier. I can handle reports or help you manage your staff. Just tell me what you need!";
 const SUGGESTIONS = ["Check today's bookings", "Show reservation forecast", "Suggest staffing for this week", "Generate a report"];
 
 function calendarDateString(date) {
@@ -98,9 +98,6 @@ export default function ManagerChat() {
         if (!body?.conversation_enabled) throw new Error("The assistant is unavailable.");
         setReady(true);
         setModelEnabled(Boolean(body.model_enabled));
-        setMessages((current) => current.some((item) => item.kind === "weather")
-          ? current
-          : [...current, { role: "assistant", kind: "weather", text: body.weather?.text || body.weather_error || "Weather is unavailable right now." }]);
       })
       .catch((caught) => {
         if (caught.name !== "AbortError") setError(caught.message);

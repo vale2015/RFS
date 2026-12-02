@@ -46,6 +46,6 @@ def empty_management_report():
         "daily_breakdown": [], "operational_insights": [], "warnings": [],
         "data_sources": {
             key: {"available": False, "message": "Not loaded."}
-            for key in ("demand", "staffing", "business_settings", "weather", "events")
+            for key in ("demand", "staffing", "business_settings")
         },
     }

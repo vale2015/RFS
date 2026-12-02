@@ -9,7 +9,6 @@ import app.controllers.demand_controller as demand_controller
 import app.controllers.forecast_accuracy_controller as accuracy_controller
 import app.controllers.report_history_controller as history_controller
 import app.controllers.staff_controller as staff_controller
-import app.services.events_service as events_service
 from app import create_app
 from app.utils import request_validation as rv
 
@@ -329,29 +328,6 @@ def test_actual_create_valid_body_reaches_service(client, monkeypatch):
     monkeypatch.setattr(accuracy_controller, "record_actual", lambda d, c, u: {"service_date": d, "actual_covers": c})
     response = client.post("/api/staff-cost/actuals", json={"service_date": "2026-01-05", "actual_covers": 3}, headers=AUTH)
     assert response.status_code == 201
-
-
-# ---- events ------------------------------------------------------------
-
-@pytest.mark.parametrize("start,end", [
-    ("2026-11-01", "2026-12-15"),      # over 31 days
-    ("2026-11-10", "2026-11-01"),      # reversed
-    ("2026-13-01", "2026-13-02"), ("20261101", "20261102"), ("garbage", "2026-11-02"),
-    ("1999-01-01", "1999-01-02"), ("2026-11-01", None), (None, "2026-11-02"),
-    ("2" * 3000, "2026-11-02"),
-])
-def test_events_range_rejects_malformed_input(client, monkeypatch, start, end):
-    monkeypatch.setattr(events_service, "load_events_configuration",
-                        lambda: {"timezone": "Europe/London"})
-    params = {k: v for k, v in (("start_date", start), ("end_date", end)) if v is not None}
-    response = client.get("/api/events/", query_string=params, headers=AUTH)
-    assert response.status_code == 400
-    assert response.get_json() == {"success": False, "message": "A valid event date range is required."}
-
-
-def test_events_range_of_31_days_is_valid():
-    result = events_service.validate_event_date_range("2026-12-01", "2026-12-31", "Europe/London")
-    assert len(result["requested_dates"]) == 31
 
 
 # ---- reports -----------------------------------------------------------

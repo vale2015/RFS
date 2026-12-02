@@ -34,7 +34,7 @@ function message(value, origin = "https://app.example") {
   });
 }
 
-test("signed-out and non-manager requests cannot read weather or use the assistant", async () => {
+test("signed-out and non-manager requests cannot use the assistant", async () => {
   cookies.mockResolvedValueOnce({ get: () => undefined });
   expect((await GET()).status).toBe(401);
   fetch.mockResolvedValueOnce(ok({ user: { id: 8, role: "supervisor" } }));
@@ -43,20 +43,26 @@ test("signed-out and non-manager requests cannot read weather or use the assista
 });
 
 test("cross-origin POST is rejected before authentication or a business request", async () => {
-  const response = await POST(message("weather", "https://other.example"));
+  const response = await POST(message("manage staff", "https://other.example"));
   expect(response.status).toBe(403);
   expect(fetch).not.toHaveBeenCalled();
 });
 
-test("opening chat fetches weather after manager verification without model access", async () => {
+test("opening chat verifies the manager and makes no backend call for weather or events", async () => {
   fetch.mockResolvedValueOnce(ok({ user: { id: 7, role: "manager" } }));
-  fetch.mockResolvedValueOnce(ok({ success: true, data: { location: { city: "London" }, current: { temperature: 11, condition: "Cloudy" } } }));
   const response = await GET();
   const body = await response.json();
   expect(response.status).toBe(200);
-  expect(body.weather.text).toContain("11°C");
-  expect(body.model_enabled).toBe(false);
-  expect(fetch.mock.calls[1][0]).toBe(`${backendUrl}/weather/`);
+  expect(body).toEqual({ conversation_enabled: true, model_enabled: false });
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+test.each(["How is the weather?", "events this weekend", "what concerts are on 2026-12-05"])("%s gets the unknown reply with no business call", async (text) => {
+  const response = await POST(message(text));
+  const body = await response.json();
+  expect(response.status).toBe(200);
+  expect(body.text).not.toMatch(/weather|event/i);
+  expect(fetch).toHaveBeenCalledTimes(1);
 });
 
 test("staff request opens in-chat workspace and never sends staff data to the model", async () => {
@@ -78,17 +84,17 @@ test("every provider call reserves a durable budget first and receives only task
   fetch.mockResolvedValueOnce(ok({ user: { id: 7, role: "manager" } }));
   fetch.mockResolvedValueOnce(ok({ allowed: true }));
   classifyWithCloudflare.mockResolvedValueOnce("unknown");
-  await POST(message("nearby happenings Alice alex@example.test +447700900001"));
+  await POST(message("weekly summary Alice alex@example.test +447700900001"));
   expect(fetch.mock.calls[1][0]).toBe(`${backendUrl}/staff/chat-model-budget`);
   expect(fetch.mock.calls[1][1]).toMatchObject({ method: "POST", body: "{}", headers: expect.objectContaining({ Authorization: "Bearer session-token" }) });
-  expect(classifyWithCloudflare).toHaveBeenCalledWith("events");
+  expect(classifyWithCloudflare).toHaveBeenCalledWith("report");
 });
 
 test("budget refusal prevents inference and forwards a bounded retry delay", async () => {
   cloudflareModelAvailable.mockReturnValue(true);
   fetch.mockResolvedValueOnce(ok({ user: { id: 7, role: "manager" } }));
   fetch.mockResolvedValueOnce({ ...ok({ error: { message: "Limited" } }, 429), headers: new Headers({ "Retry-After": "60" }) });
-  const result = await POST(message("nearby happenings"));
+  const result = await POST(message("weekly summary"));
   expect((await result.json()).category).toBe("budget_exhausted");
   expect(result.headers.get("Retry-After")).toBe("60");
   expect(classifyWithCloudflare).not.toHaveBeenCalled();
@@ -102,7 +108,7 @@ test("model failure reports an enumerated diagnostic without leaking provider er
   process.env.CLOUDFLARE_API_TOKEN = ' \n"synthetic-private-token" ';
   classifyWithCloudflare.mockRejectedValueOnce({ statusCode: 403, message: "secret provider token", url: "secret-url", responseHeaders: { authorization: "secret-header" }, responseBody: JSON.stringify({ errors: [{ code: 10000, message: "secret-response-body" }, { code: "secret-code" }], error: { code: 9106 } }) });
   const logger = vi.spyOn(console, "warn").mockImplementation(() => {});
-  const result = await POST(message("nearby happenings"));
+  const result = await POST(message("weekly summary"));
   const body = await result.json();
   expect(body.category).toBe("provider_auth");
   expect(JSON.stringify(body)).not.toContain("secret");

@@ -7,12 +7,10 @@ from sqlalchemy import text
 from app.config import get_report_configuration
 from app.db.dbcon import SessionLocal
 from app.ml.pipelines.predict_pipeline import prediction_demand
-from app.services.events_service import get_cached_local_events
 from app.services.report_contract import empty_management_report
 from app.services.report_insight_service import deduplicate_warnings, generate_report_insights
 from app.services.staff_cost_service import _get_all_staffing_rules, _get_all_staff_roles
 from app.services.staffing_calculation_service import calculate_staffing
-from app.services.weather_service import get_cached_weather_forecast
 
 
 class ReportGenerationError(RuntimeError): pass
@@ -48,9 +46,7 @@ def _financial_values(covers, labour, settings):
 
 
 def generate_management_report(selected_date, days_ahead, *, predictor=prediction_demand,
-                               internal_loader=_load_internal_data,
-                               weather_loader=get_cached_weather_forecast,
-                               events_loader=get_cached_local_events):
+                               internal_loader=_load_internal_data):
     prediction = predictor(days_ahead=days_ahead, selected_date=selected_date)
     forecast = prediction.get("forecast") if isinstance(prediction, dict) else None
     if not forecast:
@@ -69,46 +65,19 @@ def generate_management_report(selected_date, days_ahead, *, predictor=predictio
     report["data_sources"]["staffing"] = {"available": bool(rules and roles), "message": None if rules and roles else "Staffing configuration is incomplete."}
     report["data_sources"]["business_settings"] = {"available": bool(settings), "message": None if settings else "Business settings are unavailable."}
     if not settings: warnings.append({"code":"BUSINESS_SETTINGS_MISSING","message":"Financial projections are unavailable because business settings are missing."})
-    try:
-        weather_data = weather_loader(); weather_by_date = {d["date"]: d for d in weather_data.get("daily_forecast", [])}
-        report["data_sources"]["weather"] = {"available": True, "message": weather_data.get("warning")}
-        if weather_data.get("stale"):
-            warnings.append({"code":"WEATHER_STALE","message":"Weather information may be out of date."})
-    except Exception:
-        weather_by_date = {}; report["data_sources"]["weather"] = {"available": False, "message":"Weather information is unavailable."}
-        warnings.append({"code":"WEATHER_UNAVAILABLE","message":"Weather information is unavailable for this report."})
-    try:
-        event_data = events_loader(rows[0]["date"], rows[-1]["date"]); event_by_date = {d["date"]:d for d in event_data.get("days",[])}
-        report["data_sources"]["events"] = {"available": True, "message": event_data.get("warning")}
-        if event_data.get("stale"):
-            warnings.append({"code":"EVENTS_STALE","message":"Local-event information may be out of date."})
-    except Exception:
-        event_by_date = {}; report["data_sources"]["events"] = {"available": False, "message":"Local events are unavailable."}
-        warnings.append({"code":"EVENTS_UNAVAILABLE","message":"Local-event information is unavailable for this report."})
     feature_values = {key: [] for key in ("same_day_avg_7","walk_in_avg_7","advance_avg_7","duration_avg_7")}
     for row in rows:
         staff = staffing[row["date"]]; warnings.extend(staff["warnings"])
         features = row.get("input_features") or {}
         for key in feature_values:
             if features.get(key) is not None: feature_values[key].append(float(features[key]))
-        weather = weather_by_date.get(row["date"])
-        weather_context = ({"available": True, "condition": weather.get("label") or weather.get("condition"),
-            "temperature_high": weather.get("temperature_max"), "temperature_low": weather.get("temperature_min"),
-            "rain_probability": weather.get("precipitation_probability")} if weather else
-            {"available":False,"reason":"Weather forecast unavailable for this date."})
-        events = event_by_date.get(row["date"])
-        event_list = events.get("events",[]) if events else []
-        event_context = ({"available": bool(events.get("supported", True)), "event_count": events.get("event_count",len(event_list)),
-            "high_impact_event_count": sum(1 for e in event_list if e.get("impact_level") == "High") or int(events.get("impact_level") == "High"),
-            "events_summary": ", ".join(e.get("name", "Event") for e in event_list[:3])} if events else
-            {"available":False,"event_count":None,"high_impact_event_count":None,"events_summary":None})
         daily_fin = _financial_values(staff["predicted_covers"], staff["estimated_labour_cost"], settings)
         report["daily_breakdown"].append({"date":row["date"],"day_of_week":row.get("day_of_week"),
             "status":"Closed" if row.get("closed") else "Open", "holiday_name":row.get("holiday_name"),
             "closure_reason":row.get("closure_reason"), "predicted_covers":staff["predicted_covers"],
             "staffing":{"total_staff_assignments":staff["total_staff_assignments"],"roles":staff["roles"]},
             "estimated_labour_cost":staff["estimated_labour_cost"], **daily_fin,
-            "weather":weather_context,"events":event_context,"warnings":staff["warnings"]})
+            "warnings":staff["warnings"]})
     open_rows=[r for r in report["daily_breakdown"] if r["status"]=="Open"]
     covers=sum(r["predicted_covers"] for r in report["daily_breakdown"])
     peak=max(open_rows,key=lambda r:r["predicted_covers"]) if open_rows else None

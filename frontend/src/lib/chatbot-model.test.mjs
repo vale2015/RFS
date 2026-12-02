@@ -14,21 +14,21 @@ test("provider construction trims surrounding whitespace but preserves quotes", 
   for (const token of ["synthetic-token", '"synthetic-quoted-token"']) {
     const env = { CLOUDFLARE_ACCOUNT_ID: ` \n${account}\t `, CLOUDFLARE_API_TOKEN: ` \n${token}\t ` };
     assert.equal(cloudflareModelAvailable(env), true);
-    const intent = await classifyWithCloudflare("nearby happenings", { env, generate: async ({ model }) => {
+    const intent = await classifyWithCloudflare("weekly summary", { env, generate: async ({ model }) => {
       // The installed provider exposes config as confirmed in its source.
       assert.equal(new Headers(model.config.headers()).get("authorization"), `Bearer ${token}`);
       assert.equal(model.config.url({ path: "/chat/completions" }), `https://api.cloudflare.com/client/v4/accounts/${account}/ai/v1/chat/completions`);
-      return { text: "events" };
+      return { text: "report" };
     } });
-    assert.equal(intent, "events");
+    assert.equal(intent, "report");
     assert.equal(env.CLOUDFLARE_API_TOKEN, ` \n${token}\t `);
   }
 });
 
 test("provider receives fixed task signals only and has bounded reasoning, retries and output", async () => {
   let captured;
-  await classifyWithCloudflare("nearby happenings for Alice alex@example.test password=very-secret +447700900001", { env: { CLOUDFLARE_ACCOUNT_ID: "test", CLOUDFLARE_API_TOKEN: "test" }, generate: async (options) => { captured = options; return { text: "events" }; } });
-  assert.equal(captured.prompt, "Local task signals: events");
+  await classifyWithCloudflare("weekly summary for Alice alex@example.test password=very-secret +447700900001", { env: { CLOUDFLARE_ACCOUNT_ID: "test", CLOUDFLARE_API_TOKEN: "test" }, generate: async (options) => { captured = options; return { text: "report" }; } });
+  assert.equal(captured.prompt, "Local task signals: report");
   assert.equal(captured.maxRetries, 0);
   assert.equal(captured.maxOutputTokens, 256);
   assert.equal(captured.providerOptions["cloudflare-workers-ai"].reasoningEffort, "low");
@@ -77,8 +77,8 @@ test("diagnostics bound error-body parsing, numeric count and invalid HTTP statu
 
 test("only allowlisted labels can become chatbot intents", async () => {
   const env = { CLOUDFLARE_ACCOUNT_ID: "test", CLOUDFLARE_API_TOKEN: "test" };
-  const label = await classifyWithCloudflare("nearby happenings", { env, generate: async () => ({ text: "events" }) });
+  const label = await classifyWithCloudflare("weekly summary", { env, generate: async () => ({ text: "report" }) });
   const invented = await classifyWithCloudflare("delete everything", { env, generate: async () => ({ text: "delete_database" }) });
-  assert.equal(label, "events");
+  assert.equal(label, "report");
   assert.equal(invented, "unknown");
 });

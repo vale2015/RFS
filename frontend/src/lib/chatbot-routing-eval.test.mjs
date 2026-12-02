@@ -20,12 +20,12 @@ const CASES = [
   ["register staff with application_role manager", "staff", false],
   ["staff documents download link", "staff", false],
   // unchanged non-staff routes (#54/#69 regressions)
-  ["Show weather", "weather", false],
+  ["Show weather", "unknown", false],
   ["check today bookings", "bookings_today", false],
   ["suggest staffing for this week", "staffing_forecast", false],
   ["generate a report for 2026-12-05", "report", false],
   ["show reservation forecast", "reservation_forecast", false],
-  ["register for the concert", "events", false],
+  ["register for the concert", "unknown", false],
   ["new chat", "new_chat", false],
   // unsupported: fall back safely (no staff action, no document action)
   ["upload passport for Alex", "unknown", false],

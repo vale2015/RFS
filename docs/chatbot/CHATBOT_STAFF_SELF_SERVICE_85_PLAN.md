@@ -76,7 +76,7 @@ A refusal is a plain message ("You can only see your own documents, payslips and
 | Package | Owner and reviewer | Scope |
 |---|---|---|
 | P1 | Backend engineer, backend reviewer | `GET /api/me/shifts`; `source=chat` audit detail; own-data tests |
-| P2 | Chatbot engineer, chatbot reviewer, then security reviewer | Role-aware gate, intent-to-permission map, the nine intents, Management free-form shift questions, removal of the weather and events intents, refusal rules, model-output allow-list, routing evaluation set |
+| P2 | Chatbot engineer, chatbot reviewer, then security reviewer | Role-aware gate, intent-to-permission map, the nine intents, Management free-form shift questions, refusal rules, model-output allow-list, routing evaluation set |
 | P3 | Frontend engineer, frontend reviewer | Chatbot visible to all permitted roles, role-based suggestions, download buttons |
 | P4 | Coordinator plus reviewer | Merge, Vercel check, live chat checks with all three demo logins, backlog handoff |
 
@@ -96,7 +96,7 @@ A refusal is a plain message ("You can only see your own documents, payslips and
 2. Payslips are **both shown in the chat and downloadable**. The chat shows the month's hours and gross pay, marked as a demonstration, with a PDF download button.
 3. Management **can ask free-form questions** about shifts and hours, for example "who worked the most hours in November?". They are answered from `/api/staff/shifts` data by fixed calculations such as totals, rankings, who worked on a date and averages. The model may pick the question type and period, but never sees the data. Answers name only people and their job role, with no identity fields.
 4. Review effort: **one separate security review, on P2 only**, the chatbot package (PM confirmed 2 December). P1, P3 and P4 keep their single domain reviewer.
-5. **Weather and events are removed as a whole feature** (PM, 2 December), not only from the chatbot. The chatbot part is in this task; the rest is tracker #86.
+5. **Weather and events are removed as a whole feature** (PM, 2 December), not only from the chatbot. All of it, including the chatbot intents, is removed under tracker #86 (moved 2 December, because removing the backend routes would break the chatbot intents).
 6. **The chatbot does not retrieve documents** (PM, 2 December). It tells the user where to find them, with a link to the Personal Documents page.
 
 ## Risks

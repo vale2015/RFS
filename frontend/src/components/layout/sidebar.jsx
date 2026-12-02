@@ -120,10 +120,9 @@ function SidebarContent({ today }) {
 
   // The main dashboard displays a monthly summary.
   const isDashboardPage = pathname === "/dashboard";
-  const isLocalEventsPage = pathname === "/dashboard/local-events";
   const isAccountPage = ["/dashboard/staff", "/dashboard/profile", "/dashboard/settings", "/dashboard/staffing-rules", "/dashboard/personal-documents", "/dashboard/payslips", "/dashboard/staff-shifts"].includes(pathname);
   const isReportHistoryPage = pathname.startsWith("/dashboard/reports/history");
-  const isDateIndependentPage = isDashboardPage || isLocalEventsPage || isAccountPage || isReportHistoryPage || pathname === "/dashboard/forecast-accuracy";
+  const isDateIndependentPage = isDashboardPage || isAccountPage || isReportHistoryPage || pathname === "/dashboard/forecast-accuracy";
 
   /**
    * Synchronise selectedDate with the URL query string.
@@ -232,7 +231,7 @@ function SidebarContent({ today }) {
    * single-day pages.
    */
   const withDate = (href) => {
-    if (["/dashboard","/dashboard/local-events","/dashboard/forecast-accuracy","/dashboard/staff","/dashboard/profile","/dashboard/settings","/dashboard/staffing-rules","/dashboard/personal-documents","/dashboard/payslips","/dashboard/staff-shifts","/dashboard/reports/history"].includes(href)) {
+    if (["/dashboard","/dashboard/forecast-accuracy","/dashboard/staff","/dashboard/profile","/dashboard/settings","/dashboard/staffing-rules","/dashboard/personal-documents","/dashboard/payslips","/dashboard/staff-shifts","/dashboard/reports/history"].includes(href)) {
       return href;
     }
 
@@ -365,12 +364,6 @@ function SidebarContent({ today }) {
               </>
             ) : isAccountPage || isReportHistoryPage ? (
               <><label className="sidebar-calendar-label">{isReportHistoryPage ? "Report archive" : "Account"}</label><div className="sidebar-range-box"><span className="sidebar-range-value">No forecast date required</span></div></>
-            ) : isLocalEventsPage ? (
-              <>
-                <label className="sidebar-calendar-label">Event search</label>
-                <div className="sidebar-range-box"><span className="sidebar-range-value">Choose dates on the page</span></div>
-                <p className="sidebar-calendar-note">Search nearby events independently of forecasts</p>
-              </>
             ) : (
               <>
                 <label className="sidebar-calendar-label">{pathname === "/dashboard/reservation-forecast" ? "Historical base day" : "Select day"}</label>

@@ -8,11 +8,9 @@ from app.api.auth_route import auth_bp
 from app.api.booking_route import booking_bp
 from app.api.dashboard_route import dashboard_bp
 from app.api.demand_route import demand_bp
-from app.api.events_route import events_bp
 from app.api.health_route import health_bp
 from app.api.staff_cost_route import staff_cost_bp
 from app.api.staffing_rules_route import staffing_rules_bp
-from app.api.weather_route import weather_bp
 from app.api.report_route import reports_bp
 from app.api.staff_route import staff_bp
 from app.api.me_route import me_bp
@@ -34,8 +32,6 @@ PROTECTED_BLUEPRINTS = {
     booking_bp.name,
     staff_cost_bp.name,
     staffing_rules_bp.name,
-    weather_bp.name,
-    events_bp.name,
     reports_bp.name,
     staff_bp.name,
     notification_bp.name,
@@ -47,8 +43,6 @@ BLUEPRINT_PERMISSIONS = {
     booking_bp.name: MANAGE_BOOKINGS,
     demand_bp.name: VIEW_FORECASTS,
     staff_cost_bp.name: VIEW_FORECASTS,
-    weather_bp.name: VIEW_FORECASTS,
-    events_bp.name: VIEW_FORECASTS,
     reports_bp.name: VIEW_REPORTS,
     staffing_rules_bp.name: MANAGE_STAFFING_RULES,
     staff_bp.name: MANAGE_STAFF_ACCOUNTS,
@@ -217,18 +211,6 @@ def create_app():
     app.register_blueprint(
         staffing_rules_bp,
         url_prefix="/api/staffing-rules",
-    )
-
-    # Protected restaurant weather routes.
-    app.register_blueprint(
-        weather_bp,
-        url_prefix="/api/weather",
-    )
-
-    # Protected nearby-event routes.
-    app.register_blueprint(
-        events_bp,
-        url_prefix="/api/events",
     )
 
     app.register_blueprint(reports_bp, url_prefix="/api/reports")

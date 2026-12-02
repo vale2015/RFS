@@ -13,12 +13,6 @@ def generate_report_insights(report):
     if open_rows:
         costly = max(open_rows, key=lambda row: row["estimated_labour_cost"])
         insights.append(f"Highest estimated labour cost is {costly['estimated_labour_cost']:.2f} on {costly['date']}.")
-    event_dates = [row["date"] for row in rows if (row["events"].get("high_impact_event_count") or 0) > 0]
-    if event_dates:
-        insights.append(f"Higher-impact local events coincide with {', '.join(event_dates)}.")
-    rainy = [row["date"] for row in rows if row["weather"].get("available") and (row["weather"].get("rain_probability") or 0) >= 60]
-    if rainy:
-        insights.append(f"Material rain probability is forecast for {', '.join(rainy)}.")
     closed = [row["date"] for row in rows if row["status"] == "Closed"]
     if closed:
         insights.append(f"The restaurant is closed on {', '.join(closed)}.")
