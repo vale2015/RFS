@@ -32,7 +32,7 @@ Tracker: [#88](IMPROVEMENT_TRACKER.md). Proposed 2 December 2026 at the PM's req
 
 ## Design
 
-- **Allowance.** 25 days per calendar year per employee, counted in half-day steps over working days. Enforced on the server when a request is created and again when it is approved.
+- **Allowance.** 25 days per calendar year per employee, earned monthly at 25 ÷ 12 from the start date (`staff_profiles.start_date`), counted in half-day steps over working days. Available days = earned by the holiday's last day − pending − approved, rounded down to a half day. Nothing carries over. Enforced on the server when a request is created and again when it is approved.
 - **Shift flag.** Assigned shifts that overlap an approved holiday are returned with `holiday_approved: true` by the shift routes and shown as **Holidays approved**. Shift rows are not changed.
 - **Table `holiday_requests`.** Server-only, with RLS on and no client grants, like `staff_shifts`. Columns:
   - `id`, `user_id`, `start_date`, `end_date`, `start_half_day`, `end_half_day`, `days`, `note` (bounded);
@@ -85,7 +85,13 @@ Tracker: [#88](IMPROVEMENT_TRACKER.md). Proposed 2 December 2026 at the PM's req
 
 1. **Allowance: 25 days a year.** The form shows days used, pending and remaining, and the server refuses a request that would go over 25 days.
    - Pending and approved requests count; rejected and cancelled ones do not.
-   - Coordinator assumptions, for the PM to correct: calendar year (January to December), no pro rata for part-year starters, no carry-over, and bank holidays are not deducted.
+   - Confirmed by the PM (2 December 2026): the holiday year is the calendar year, January to December; unused days are lost at year end, with no carry-over.
+   - **Monthly accrual (PM, 2 December 2026).** Each employee earns 25 ÷ 12 ≈ 2.08 days for each month worked, starting from their start date. A full year gives 25 days, and someone starting on 1 July earns about 12.5 days by 31 December.
+   - Coordinator rules, for the PM to correct:
+     - A month counts once the employee is employed on its first day. The start month counts only if they start on the 1st.
+     - A request may use days earned up to the **last day of that holiday**, so August can be booked in March.
+     - Available days are rounded down to the nearest half day.
+     - Bank holidays are not deducted.
 2. **Supervisors only request, like Staff.** Only Management approves or rejects.
 3. **Shifts are flagged, not removed.** Assigned shifts on approved holiday days show **Holidays approved** on Staff Shifts and in the employee's shifts, and are left in place for Management to reassign.
    - Payslips keep using shift hours as they are. Holiday pay is not in scope.
