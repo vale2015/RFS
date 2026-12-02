@@ -39,7 +39,9 @@ The backend's existing permission checks stay the only authority.
 | My shifts and hours ("my shifts this week", "hours in November") | Own (needs new route) | Own | Own |
 | A staff member's documents or payslips ("show Alex Example's payslips") | Refused | Refused | Any staff member |
 | Staff shift overview ("who is working on Friday?", "total hours in November") | Refused | Refused | All staff |
+| Management free-form shift questions ("who worked the most hours in November?") | Refused | Refused | All staff |
 | Existing bookings, forecast, reports and staff registration | Refused | Refused | Unchanged |
+| Weather and events | Removed | Removed | Removed (PM, 2 December) |
 
 A refusal is a plain message ("You can only see your own documents, payslips and shifts"). It makes no backend call and names no other person.
 
@@ -73,7 +75,7 @@ A refusal is a plain message ("You can only see your own documents, payslips and
 | Package | Owner and reviewer | Scope |
 |---|---|---|
 | P1 | Backend engineer, backend reviewer | `GET /api/me/shifts`; `source=chat` audit detail; own-data tests |
-| P2 | Chatbot engineer, chatbot reviewer (plus security review if the PM chooses) | Role-aware gate, intent-to-permission map, the nine intents, refusal rules, model-output allow-list, routing evaluation set |
+| P2 | Chatbot engineer, chatbot reviewer, then security reviewer | Role-aware gate, intent-to-permission map, the nine intents, Management free-form shift questions, removal of the weather and events intents, refusal rules, model-output allow-list, routing evaluation set |
 | P3 | Frontend engineer, frontend reviewer | Chatbot visible to all permitted roles, role-based suggestions, download buttons |
 | P4 | Coordinator plus reviewer | Merge, Vercel check, live chat checks with all three demo logins, backlog handoff |
 
@@ -87,12 +89,12 @@ A refusal is a plain message ("You can only see your own documents, payslips and
 6. Existing chatbot behaviour (bookings, forecasts, reports, staff registration) is unchanged for Management and still refused for other roles.
 7. Live checks with manager@, supervisor@ and staff@example.com pass after release. Done only after PM acceptance.
 
-## Decisions needed from the PM before starting
+## PM decisions (2 December 2026)
 
-1. Should Supervisor and Staff get the chatbot only for these self-service intents (recommended), or also for other read-only answers such as weather and events?
-2. Should the chatbot show pay figures in the chat, or only offer the PDF? Recommended: show the month's hours and gross pay, marked as a demonstration.
-3. Should Management's free-form questions about the overview (for example "who worked the most hours?") be included, or only the fixed overview list?
-4. Should a separate security reviewer run in P2, or does the chatbot reviewer cover it, as the backend reviewer did for #84?
+1. Supervisor and Staff get the chatbot only for the self-service intents. **The weather and events chatbot answers are removed for now, for every role,** because they are not useful. This covers the chatbot intents only; the dashboard's weather and event data is a separate question that was not decided.
+2. Payslips are **both shown in the chat and downloadable**. The chat shows the month's hours and gross pay, marked as a demonstration, with a PDF download button.
+3. Management **can ask free-form questions** about shifts and hours, for example "who worked the most hours in November?". They are answered from `/api/staff/shifts` data by fixed calculations such as totals, rankings, who worked on a date and averages. The model may pick the question type and period, but never sees the data. Answers name only people and their job role, with no identity fields.
+4. Review effort: the coordinator recommends **one separate security review, on P2 only**, the chatbot package. It is the only package that adds a new route to pay data with a model in the path. P1, P3 and P4 keep their single domain reviewer. The PM asked for the best effort/result choice; confirm before P2 starts.
 
 ## Risks
 
