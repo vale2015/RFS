@@ -43,6 +43,7 @@ This index stays at the top of `docs/`; all other files are grouped by topic bel
 - [Improvement tracker](product/IMPROVEMENT_TRACKER.md) — canonical backlog and implementation/release evidence.
 - [Staff and booking chatbot workflow requirements](product/STAFF_AND_BOOKING_WORKFLOW_REQUIREMENTS.md) — PM requirements for #81 (staff registration, organisation, role access) and #82 (chatbot booking creation).
 - [Chatbot self-service by role #85](chatbot/CHATBOT_STAFF_SELF_SERVICE_85_PLAN.md) — plan for staff, supervisors and managers to use documents, payslips and shifts through the chatbot within their permissions.
+- [Holiday requests #88](product/HOLIDAY_REQUESTS_88_PLAN.md) — plan for holiday requests by form or chatbot, with Management approval or rejection with a reason and in-app notifications.
 - [Payment provider research #83](product/PAYMENT_PROVIDER_RESEARCH.md): dated, sourced comparison of Stripe, Adyen, Square and GoCardless for saving a guest card and charging a no-show fee. It recommends a Stripe-hosted setup link for the #82 chatbot. Research only; the PM's policy questions are still open.
 - [MoSCoW priorities](product/MOSCOW_PRIORITIZATION.md) — value ranking of the same 64 tracker items, not another backlog.
 - [Modernization options](product/MODERNIZATION_OPTIONS.md) — options and decision history, not implementation approval.

@@ -35,6 +35,7 @@ The backend's existing permission checks stay the only authority.
 | List my payslips ("my payslips") | Own | Own | Own |
 | One month's pay ("what did I earn in October?") | Own | Own | Own |
 | Download a payslip PDF ("payslip for 2026-10 as PDF") | Own | Own | Own |
+| Do I need to send more documents? ("are my documents complete?") | Own: lists missing required documents and links to Personal Documents | Own | Own; any staff member by name |
 | My shifts and hours ("my shifts this week", "hours in November") | Own (needs new route) | Own | Own |
 | A staff member's payslips ("show Alex Example's payslips") | Refused | Refused | Any staff member |
 | A staff member's documents | Refused | Refused | Link to Personal Documents, where the staff picker is |
@@ -97,7 +98,8 @@ A refusal is a plain message ("You can only see your own documents, payslips and
 3. Management **can ask free-form questions** about shifts and hours, for example "who worked the most hours in November?". They are answered from `/api/staff/shifts` data by fixed calculations such as totals, rankings, who worked on a date and averages. The model may pick the question type and period, but never sees the data. Answers name only people and their job role, with no identity fields.
 4. Review effort: **one separate security review, on P2 only**, the chatbot package (PM confirmed 2 December). P1, P3 and P4 keep their single domain reviewer.
 5. **Weather and events are removed as a whole feature** (PM, 2 December), not only from the chatbot. All of it, including the chatbot intents, is removed under tracker #86 (moved 2 December, because removing the backend routes would break the chatbot intents).
-6. **The chatbot does not retrieve documents** (PM, 2 December). It tells the user where to find them, with a link to the Personal Documents page.
+6. **The chatbot does not retrieve documents** (PM, 2 December).
+7. **Missing documents check** (PM, 2 December): any user can ask whether more documents are needed. The chatbot answers from the account's missing required documents, using the same rule as the Staff page, and links to Personal Documents. It tells the user where to find them, with a link to the Personal Documents page.
 
 ## Risks
 
