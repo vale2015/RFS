@@ -34,7 +34,37 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-test("non-managers do not see the launcher", () => {
+const OWN = [PERMISSIONS.VIEW_OWN_PROFILE, PERMISSIONS.VIEW_OWN_DOCUMENTS, PERMISSIONS.VIEW_OWN_PAYSLIPS, PERMISSIONS.VIEW_OWN_SHIFTS];
+
+test.each(["staff", "supervisor"])("%s with own-data permissions can open the preview without manager labels or manager shortcuts", async (role) => {
+  useSession.mockReturnValue({ user: { id: 9, role, permissions: OWN } });
+  const user = userEvent.setup();
+  render(<ChatbotShell />);
+  await user.click(screen.getByRole("button", { name: "Open RFS assistant" }));
+  expect(screen.getByRole("dialog", { name: "Ask RFS" })).toBeInTheDocument();
+  expect(await screen.findByText("Your service, in focus.")).toBeInTheDocument();
+  expect(screen.queryByText(/MANAGER/)).not.toBeInTheDocument();
+  expect(screen.getByText("ASSISTANT · PREVIEW")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /Payslips/ })).toHaveAttribute("href", "/dashboard/payslips");
+  expect(screen.getByRole("link", { name: /Personal documents/ })).toHaveAttribute("href", "/dashboard/personal-documents");
+  expect(screen.queryByRole("link", { name: /Reports/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: /^Staff/ })).not.toBeInTheDocument();
+});
+
+test("the manager label is kept for Management", async () => {
+  const user = userEvent.setup();
+  render(<ChatbotShell />);
+  await user.click(screen.getByRole("button", { name: "Open RFS assistant" }));
+  expect(await screen.findByText("MANAGER ASSISTANT · PREVIEW")).toBeInTheDocument();
+});
+
+test("a role with only the profile permission does not see the launcher", () => {
+  useSession.mockReturnValue({ user: { id: 9, role: "supervisor", permissions: [PERMISSIONS.VIEW_OWN_PROFILE] } });
+  render(<ChatbotShell />);
+  expect(screen.queryByRole("button", { name: "Open RFS assistant" })).not.toBeInTheDocument();
+});
+
+test("users with no own-data permission do not see the launcher", () => {
   useSession.mockReturnValue({ user: { id: 9, role: "staff", permissions: [PERMISSIONS.VIEW_OWN_PROFILE] } });
   render(<ChatbotShell />);
   expect(screen.queryByRole("button", { name: "Open RFS assistant" })).not.toBeInTheDocument();

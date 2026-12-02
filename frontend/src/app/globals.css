@@ -3117,6 +3117,13 @@ button.event-impact-badge:hover {
 .manager-chat-user span { color: #fff; }
 .manager-chat-pending,.manager-chat-error { font-size: 13px; }
 .manager-chat-error { color: #a31520; }
+.manager-chat-actions { margin-top: 8px; }
+.manager-chat-actions ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.manager-chat-action-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.manager-chat-action { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 12px; border: 1px solid #a31520; border-radius: 8px; background: #fff; color: #a31520; font: inherit; font-size: 13px; font-weight: 700; text-decoration: none; cursor: pointer; }
+.manager-chat-action:disabled { opacity: .55; cursor: not-allowed; }
+.manager-chat-action:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+.manager-chat-notice { margin: 0 0 8px; padding: 6px 9px; border-radius: 8px; background: #fff7e6; color: #5b3a00; font-size: 12px; }
 .manager-chat-composer { padding: 12px 16px 14px; border-top: 1px solid #e5e7eb; }
 .manager-chat-composer label { display: block; margin-bottom: 6px; font-size: 12px; font-weight: 700; }
 .manager-chat-composer > div { display: flex; gap: 8px; }

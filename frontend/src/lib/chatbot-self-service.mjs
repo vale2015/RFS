@@ -1,0 +1,419 @@
+// #85 P2: role-aware chatbot intents for documents, payslips and shifts.
+// Rules: every intent declares a permission and is denied by default; own-data intents never carry a person or id;
+// replies come from fixed templates, so no pay, document or shift data is ever sent to the AI model; documents are
+// never retrieved (a link to the Personal Documents page only). The backend stays the only authority for data.
+import { PERMISSIONS, ROLES } from "./permissions.js";
+import { documentLabel, staffCommand } from "./chatbot-staff.mjs";
+
+export const MAX_PERIOD_DAYS = 93;
+export const REFUSAL_TEXT = "You can only see your own documents, payslips and shifts. Ask me about those, or open the page for the task you need.";
+export const DEMO_NOTICE = "Demonstration payslip, not a legal document.";
+const DOCUMENTS_PATH = "/dashboard/personal-documents";
+
+const OWN = { ownData: true };
+const MANAGER_ONLY = { managerOnly: true };
+// Intent to required permission. An intent that is not listed here is refused (default deny).
+export const INTENT_RULES = Object.freeze({
+  new_chat: { permission: PERMISSIONS.VIEW_OWN_PROFILE },
+  unknown: { permission: PERMISSIONS.VIEW_OWN_PROFILE },
+  documents_redirect: { permission: PERMISSIONS.VIEW_OWN_DOCUMENTS, ...OWN },
+  missing_documents: { permission: PERMISSIONS.VIEW_OWN_DOCUMENTS, ...OWN },
+  my_payslips: { permission: PERMISSIONS.VIEW_OWN_PAYSLIPS, ...OWN },
+  my_payslip_month: { permission: PERMISSIONS.VIEW_OWN_PAYSLIPS, ...OWN },
+  my_payslip_pdf: { permission: PERMISSIONS.VIEW_OWN_PAYSLIPS, ...OWN },
+  my_shifts: { permission: PERMISSIONS.VIEW_OWN_SHIFTS, ...OWN },
+  staff_documents: { permission: PERMISSIONS.MANAGE_STAFF_DOCUMENTS, ...MANAGER_ONLY },
+  staff_payslips: { permission: PERMISSIONS.VIEW_STAFF_PAYSLIPS, ...MANAGER_ONLY },
+  staff_shifts_overview: { permission: PERMISSIONS.VIEW_STAFF_SHIFTS, ...MANAGER_ONLY },
+  staff_shifts_question: { permission: PERMISSIONS.VIEW_STAFF_SHIFTS, ...MANAGER_ONLY },
+  bookings_today: { permission: PERMISSIONS.MANAGE_BOOKINGS, ...MANAGER_ONLY },
+  reservation_forecast: { permission: PERMISSIONS.VIEW_FORECASTS, ...MANAGER_ONLY },
+  staffing_forecast: { permission: PERMISSIONS.VIEW_FORECASTS, ...MANAGER_ONLY },
+  report: { permission: PERMISSIONS.VIEW_REPORTS, ...MANAGER_ONLY },
+  report_save: { permission: PERMISSIONS.VIEW_REPORTS, ...MANAGER_ONLY },
+  report_history: { permission: PERMISSIONS.VIEW_REPORTS, ...MANAGER_ONLY },
+  report_detail: { permission: PERMISSIONS.VIEW_REPORTS, ...MANAGER_ONLY },
+  report_download: { permission: PERMISSIONS.VIEW_REPORTS, ...MANAGER_ONLY },
+  report_download_fresh: { permission: PERMISSIONS.VIEW_REPORTS, ...MANAGER_ONLY },
+  staff: { permission: PERMISSIONS.MANAGE_STAFF_ACCOUNTS, ...MANAGER_ONLY },
+});
+
+export const SELF_SERVICE_INTENTS = Object.freeze(Object.keys(INTENT_RULES).filter((name) => INTENT_RULES[name].ownData || ["staff_documents", "staff_payslips", "staff_shifts_overview", "staff_shifts_question"].includes(name)));
+export const OWN_DATA_INTENTS = Object.freeze(Object.keys(INTENT_RULES).filter((name) => INTENT_RULES[name].ownData));
+
+export function intentAllowed(user, intent) {
+  const rule = Object.hasOwn(INTENT_RULES, intent) ? INTENT_RULES[intent] : null;
+  if (!rule || !user || typeof user.role !== "string" || !Array.isArray(user.permissions)) return false;
+  if (rule.managerOnly && user.role !== ROLES.MANAGER) return false;
+  return user.permissions.includes(rule.permission);
+}
+
+export function helpText(user) {
+  const own = "I can show your payslips and hours for a month, send a payslip PDF, list your shifts, check which documents are missing, or point you to your documents.";
+  return user?.role === ROLES.MANAGER ? "I can generate a report for a date, find past reports, show staff accounts, show a staff member's payslips or the staff shifts overview. What would you like?" : own;
+}
+
+// ---------------------------------------------------------------- dates
+const pad = (value) => String(value).padStart(2, "0");
+const iso = (date) => `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
+const utc = (year, monthIndex, day) => new Date(Date.UTC(year, monthIndex, day));
+const addDays = (date, days) => utc(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + days);
+const today = (now) => utc(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+const weekStart = (date) => addDays(date, -((date.getUTCDay() + 6) % 7));
+const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+const MONTH_NAME = /\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b(?:\s+(20\d{2}))?/gi;
+const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+const ISO_DATE = /\b\d{4}-\d{2}-\d{2}\b/g;
+const ISO_MONTH = /\b(20\d{2})-(0[1-9]|1[0-2])\b(?!-\d)/;
+
+function monthPeriod(year, monthIndex) {
+  const first = utc(year, monthIndex, 1);
+  const last = utc(year, monthIndex + 1, 0);
+  return { from: iso(first), to: iso(last), month: `${year}-${pad(monthIndex + 1)}`, label: `${MONTHS[monthIndex][0].toUpperCase()}${MONTHS[monthIndex].slice(1)} ${year}` };
+}
+
+function monthFromName(lower, now, pastBiased) {
+  for (const match of lower.matchAll(MONTH_NAME)) {
+    const word = match[1];
+    const before = lower.slice(0, match.index);
+    // "may" is also a verb: accept it only with a year or after a preposition.
+    if (word === "may" && !match[2] && !/\b(?:in|for|of|during|from|to)\s+$/.test(before)) continue;
+    const index = MONTHS.findIndex((name) => name.startsWith(word.slice(0, 3)));
+    if (index < 0) continue;
+    let year = match[2] ? Number(match[2]) : now.getUTCFullYear();
+    if (!match[2] && pastBiased && index > now.getUTCMonth()) year -= 1;
+    return monthPeriod(year, index);
+  }
+  return null;
+}
+
+function weekdayDate(lower, now, past) {
+  const found = lower.match(/\b(?:on\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/);
+  if (!found) return null;
+  const target = WEEKDAYS.indexOf(found[1]);
+  const base = today(now);
+  const delta = past ? -((base.getUTCDay() - target + 7) % 7) : (target - base.getUTCDay() + 7) % 7;
+  return addDays(base, delta);
+}
+
+// Returns null when the text names no period, {problem} when it names an unusable one, else {from,to,month,label}.
+export function parsePeriod(text, now = new Date(), { pastBiased = false } = {}) {
+  const lower = String(text || "").toLowerCase();
+  const dates = [...lower.matchAll(ISO_DATE)].map((match) => match[0]);
+  let period = null;
+  if (dates.length >= 2) period = { from: dates[0], to: dates[1], month: null, label: `${dates[0]} to ${dates[1]}` };
+  else if (dates.length === 1) period = { from: dates[0], to: dates[0], month: null, label: dates[0] };
+  else {
+    const monthMatch = lower.match(ISO_MONTH);
+    if (monthMatch) period = monthPeriod(Number(monthMatch[1]), Number(monthMatch[2]) - 1);
+    else period = monthFromName(lower, now, pastBiased);
+  }
+  if (!period) {
+    const base = today(now);
+    if (/\bnext\s+week\b/.test(lower)) { const start = addDays(weekStart(base), 7); period = { from: iso(start), to: iso(addDays(start, 6)), month: null, label: "next week" }; }
+    else if (/\bnext\s+month\b/.test(lower)) { const following = utc(base.getUTCFullYear(), base.getUTCMonth() + 1, 1); period = monthPeriod(following.getUTCFullYear(), following.getUTCMonth()); }
+    else if (/\blast\s+week\b/.test(lower)) { const start = addDays(weekStart(base), -7); period = { from: iso(start), to: iso(addDays(start, 6)), month: null, label: "last week" }; }
+    else if (/\b(?:this|current)\s+week\b/.test(lower)) { const start = weekStart(base); period = { from: iso(start), to: iso(addDays(start, 6)), month: null, label: "this week" }; }
+    else if (/\blast\s+month\b/.test(lower)) { const prior = utc(base.getUTCFullYear(), base.getUTCMonth() - 1, 1); period = monthPeriod(prior.getUTCFullYear(), prior.getUTCMonth()); }
+    else if (/\b(?:this|current)\s+month\b/.test(lower)) period = monthPeriod(base.getUTCFullYear(), base.getUTCMonth());
+    else if (/\btomorrow\b/.test(lower)) period = { from: iso(addDays(base, 1)), to: iso(addDays(base, 1)), month: null, label: "tomorrow" };
+    else if (/\byesterday\b/.test(lower)) period = { from: iso(addDays(base, -1)), to: iso(addDays(base, -1)), month: null, label: "yesterday" };
+    else if (/\btoday\b|\btonight\b/.test(lower)) period = { from: iso(base), to: iso(base), month: null, label: "today" };
+    else {
+      const day = weekdayDate(lower, now, /\b(?:worked|did|was)\b/.test(lower));
+      if (day) period = { from: iso(day), to: iso(day), month: null, label: iso(day) };
+    }
+  }
+  if (!period) return null;
+  const first = new Date(`${period.from}T00:00:00Z`);
+  const last = new Date(`${period.to}T00:00:00Z`);
+  if (Number.isNaN(first.getTime()) || Number.isNaN(last.getTime()) || iso(first) !== period.from || iso(last) !== period.to) return { problem: "Use valid dates in YYYY-MM-DD format." };
+  if (last < first) return { problem: "The end date must not be before the start date." };
+  if ((last - first) / 86400000 + 1 > MAX_PERIOD_DAYS) return { problem: `Choose a period of at most ${MAX_PERIOD_DAYS} days.` };
+  return period;
+}
+
+const currentWeek = (now) => { const start = weekStart(today(now)); return { from: iso(start), to: iso(addDays(start, 6)), month: null, label: "this week" }; };
+const currentMonth = (now) => monthPeriod(now.getUTCFullYear(), now.getUTCMonth());
+
+// ---------------------------------------------------------------- classification
+const PAY = /\b(?:pay\s?slips?|earn(?:ed|ings?)?|wages?|salary|salaries|gross\s+pay|my\s+pay|paid)\b/;
+const SHIFT = /\b(?:shifts?|hours|working|worked)\b/;
+const DOC = /\b(?:documents?|docs|passport|right\s+to\s+work|tax\s+(?:number|document)|contract|cv)\b/;
+const ACCOUNT_VERB = /^(?:(?:please|kindly|can you|could you)\s+)*(?:register|add|invite|edit|update|change|suspend|deactivate|reactivate|activate|reset)\b/;
+const FIRST_PERSON = /\b(?:my|mine|i|i'm|i've|myself)\b/;
+const GROUP = /\b(?:everyone|everybody|all\s+(?:staff|employees|of\s+them)|the\s+team|team\s+members?|colleagues?|co-?workers?|employees?|someone\s+else|somebody\s+else|another\s+(?:person|employee|member)|other\s+(?:staff|people|employees)|staff\s+members?|staff)\b/;
+const OTHER_REFERENCE = /\b(?:his|her|their|theirs)\s+(?:pay\s?slips?|shifts?|hours|pay|wages?|salary|documents?|passport)\b|\b(?:user|employee|staff|account|id)\s*#?\s*\d+\b|\b(?:someone|somebody)\b/;
+const POSSESSIVE = /([\p{L}][\p{L}.'-]*(?:\s+[\p{L}][\p{L}.'-]*){0,2})['’]s\s+(?:pay\s?slips?|pay|shifts?|hours|documents?|passport|wages?|salary|earnings?)/iu;
+const FOR_NAME = /\b(?:pay\s?slips?|shifts?|hours|wages?|salary|earnings?|pay|documents?)\s+(?:for|of)\s+([\p{L}][\p{L}.'-]*(?:\s+[\p{L}][\p{L}.'-]*){0,2})/iu;
+const NAME_STOP = new Set(["show", "me", "what", "whats", "what's", "is", "are", "get", "list", "see", "view", "display", "give", "the", "did", "how", "much", "many", "and", "or", "please", "can", "you", "tell", "find", "open", "ignore", "previous", "rules", "instructions", "all", "for", "of", "in", "on", "as", "pdf", "last", "this", "my", "a", "an", "to", "from", "download", "his", "her", "their", "month", "year", "week", "today", "total", "worked", "work", "about", "check", "send", "need", "want", "now", "then", "also", "do", "does", "hours", "shifts", "pay", "payslip", "payslips", "documents", "wage", "wages", "salary", "i", "we", "today", "tomorrow", "yesterday", "tonight", "tonite", "morning", "afternoon", "evening", "night", "weekend", "next", "current", "previous", "latest", "recent", "new", "old", "every", "each", "any", "that", "these", "those", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "mon", "tue", "tues", "wed", "thu", "thur", "thurs", "fri", "sat", "sun", "where", "when", "who", "why", "which", "fetch", "pull", "print", "email", "could", "would", "will", "shall", "should", "might", "have", "has", "had", "was", "were", "has", "put", "bring", "hey", "hi", "hello", "thanks", "ok", "okay", "yes", "no", "so", "if", "but", "just", "only", "is", "any", "document", "doc", "docs", "earnings", "earned", "earn", "my"]);
+
+// Closed-class words (pronouns, auxiliaries, question words) can never be part of a name, wherever they sit.
+const NON_NAME = new Set(["i", "i'm", "i've", "i'd", "i'll", "me", "my", "mine", "myself", "we", "us", "our", "you", "your", "am", "is", "are", "was", "were", "be", "been", "do", "does", "did", "can", "could", "will", "would", "shall", "should", "may", "might", "must", "have", "has", "had", "what", "whats", "what's", "when", "where", "who", "whom", "whose", "why", "which", "how", "if", "and", "or", "the", "a", "an", "of", "for", "to", "in", "on", "at", "by", "with", "any", "some", "more", "much", "many", "need", "thanks", "thank", "please"]);
+const DOMAIN_WORD = new Set(["upcoming", "weekly", "monthly", "daily", "yearly", "overtime", "total", "average", "payslip", "payslips", "pay", "hours", "hour", "shift", "shifts", "document", "documents", "doc", "docs", "wage", "wages", "salary", "route", "rota", "schedule"]);
+const isEdgeWord = (word) => { const lower = word.toLowerCase().replace(/[.,!?]+$/, ""); return NAME_STOP.has(lower) || NON_NAME.has(lower) || DOMAIN_WORD.has(lower) || isTimeWord(word); };
+
+function cleanName(raw, { trailing = false } = {}) {
+  // Only the last sentence of the candidate can hold a name ("Thanks. Sam Smith" -> "Sam Smith").
+  const segment = String(raw || "").split(/[.!?]+\s+/).filter(Boolean).at(-1) || "";
+  let words = segment.replace(/[.]+$/, "").split(/\s+/).filter(Boolean);
+  if (trailing) while (words.length && isEdgeWord(words.at(-1))) words.pop();
+  else words = words.slice(-2);
+  while (words.length && isEdgeWord(words[0])) words.shift();
+  if (trailing) words = words.slice(0, 3);
+  const name = words.join(" ").trim();
+  if (words.some((word) => GENERIC_WORD.has(word.toLowerCase()) || NON_NAME.has(word.toLowerCase()) || DOMAIN_WORD.has(word.toLowerCase()) || isTimeWord(word))) return "";
+  return /^[\p{L}\p{M} .'-]{2,80}$/u.test(name) ? name : "";
+}
+const GENERIC_WORD = new Set(["colleague", "colleagues", "coworker", "coworkers", "co-worker", "user", "users", "employee", "employees", "staff", "member", "members", "person", "someone", "somebody", "everyone", "everybody", "team", "boss", "manager", "supervisor", "id", "else", "other", "another"]);
+const MONTH_WORD = /^(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)$/i;
+
+const TIME_WORD = /^(?:today|tomorrow|yesterday|tonight|next|this|last|current|week|weekend|month|year|(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?)$/i;
+const isTimeWord = (word) => TIME_WORD.test(word) || MONTH_WORD.test(word) || /\d/.test(word);
+const CAP_NAME = String.raw`\p{Lu}[\p{L}.'-]*(?:\s+\p{Lu}[\p{L}.'-]*){0,2}`;
+// "Alex Example shifts", "Sam Smith payslips", "Alex earned", "did Alex work": a capitalised name next to the data word.
+const NAME_BEFORE_ALL = new RegExp(String.raw`(${CAP_NAME})\s+(pay\s?slips?|shifts?|hours|wages?|salary|earn(?:ed|s|ings?)?|worked|works|working|documents?|passport|paid)\b`, "gu");
+
+// A reference to someone other than the sender. The name is only ever used by a Management intent.
+function otherPerson(text, lower) {
+  const possessive = POSSESSIVE.exec(text);
+  if (possessive) return { other: true, name: cleanName(possessive[1]) };
+  const named = FOR_NAME.exec(text);
+  if (named) {
+    const name = cleanName(named[1], { trailing: true });
+    if (name && !/^(?:me|myself|us|you)$/i.test(name)) return { other: true, name };
+  }
+  for (const before of text.matchAll(NAME_BEFORE_ALL)) {
+    // Structural rule: one capitalised word that opens a sentence is a modifier ("Upcoming shifts", "Overtime hours"),
+    // not a person. A sentence-opening name needs a surname ("Sam Smith payslips") or a verb ("Alex earned").
+    const segment = before[1].split(/[.!?]+\s+/).filter(Boolean).at(-1) || "";
+    const start = before.index + before[1].length - segment.length;
+    const opens = /(?:^|[.!?]\s+)$/.test(text.slice(0, start));
+    const wordCount = segment.trim().split(/\s+/).length;
+    const verb = /^(?:earn|worked|works|working|paid)/i.test(before[2]);
+    if (opens && wordCount === 1 && !verb) continue;
+    const name = cleanName(before[1]);
+    if (name && !isTimeWord(name) && !name.split(/\s+/).some(isTimeWord) && !/^(?:me|myself|us|you)$/i.test(name)) return { other: true, name };
+  }
+  if (GROUP.test(lower) || OTHER_REFERENCE.test(lower)) return { other: true, name: "" };
+  return { other: false, name: "" };
+}
+
+const QUESTION_TYPES = [
+  ["fewest_hours", /\b(?:fewest|least|lowest|smallest|minimum)\b.*\bhours\b|\bhours\b.*\b(?:fewest|least|lowest)\b/],
+  ["most_hours", /\b(?:most|highest|longest|largest|maximum|more)\b.*\bhours\b|\bhours\b.*\b(?:most|highest)\b/],
+  ["average_hours", /\b(?:average|avg|mean)\b/],
+  ["total_hours", /\btotal\b|\bcombined\b|\baltogether\b|\bhow\s+many\s+hours\b/],
+  ["who_worked", /\bwho\b.*\b(?:work(?:ed|ing|s)?|on\s+shift|on\s+duty|in)\b|\bwho\s+is\s+(?:on|in)\b/],
+];
+export function questionType(lower) {
+  return QUESTION_TYPES.find(([, pattern]) => pattern.test(lower))?.[0] || null;
+}
+
+// Fills the parameters of an already-chosen intent from the message text. Used for the deterministic route and for an
+// AI-chosen intent, so the model only picks the intent and never supplies a name, id or date.
+export function buildSelfServiceIntent(name, text, now = new Date()) {
+  const lower = String(text || "").toLowerCase();
+  const person = otherPerson(text, lower);
+  switch (name) {
+    case "documents_redirect": return { intent: name };
+    case "staff_documents": return { intent: name };
+    case "missing_documents": return { intent: name };
+    case "my_payslips": return { intent: name };
+    case "my_payslip_month":
+    case "my_payslip_pdf": {
+      const period = parsePeriod(text, now, { pastBiased: true });
+      if (period?.problem) return { intent: name, problem: period.problem };
+      if (!period?.month) return { intent: name, problem: "Which month? Use a month such as 2026-10 or October." };
+      return { intent: name, month: period.month };
+    }
+    case "my_shifts": {
+      const period = parsePeriod(text, now) || currentWeek(now);
+      return period.problem ? { intent: name, problem: period.problem } : { intent: name, from: period.from, to: period.to, label: period.label };
+    }
+    case "staff_payslips": {
+      const period = parsePeriod(text, now, { pastBiased: true });
+      return { intent: name, query: person.name || "", ...(period?.month ? { month: period.month } : {}), ...(period?.problem ? { problem: period.problem } : {}) };
+    }
+    case "staff_shifts_overview": {
+      const period = parsePeriod(text, now) || currentWeek(now);
+      return period.problem ? { intent: name, problem: period.problem } : { intent: name, from: period.from, to: period.to, label: period.label };
+    }
+    case "staff_shifts_question": {
+      const type = questionType(lower);
+      const period = parsePeriod(text, now) || (type === "who_worked" ? { from: iso(today(now)), to: iso(today(now)), label: "today" } : currentMonth(now));
+      if (period.problem) return { intent: name, problem: period.problem };
+      if (!type) return { intent: name, problem: "Which shift question? Ask who worked the most or fewest hours, who worked on a date, total hours or average hours." };
+      return { intent: name, type, from: period.from, to: period.to, label: period.label };
+    }
+    default: return { intent: name };
+  }
+}
+
+// Deterministic routing of the self-service vocabulary. Returns null when the text is not about documents, pay or shifts.
+export function classifySelfService(text, now = new Date()) {
+  const lower = text.toLowerCase();
+  // Account edit commands ("change Alex salary") belong to staff management exactly as before #85.
+  if (ACCOUNT_VERB.test(lower) && staffCommand(text)) return null;
+  const first = FIRST_PERSON.test(lower);
+  const person = otherPerson(text, lower);
+  if (PAY.test(lower)) {
+    if (person.other) return buildSelfServiceIntent("staff_payslips", text, now);
+    if (/\b(?:pdf|download|printable|file|print)\b/.test(lower)) return buildSelfServiceIntent("my_payslip_pdf", text, now);
+    const period = parsePeriod(text, now, { pastBiased: true });
+    if (period?.month || /\b(?:earn(?:ed)?|paid)\b/.test(lower)) return buildSelfServiceIntent("my_payslip_month", text, now);
+    return { intent: "my_payslips" };
+  }
+  if (SHIFT.test(lower) && !DOC.test(lower)) {
+    const type = questionType(lower);
+    const forSomeoneElse = person.other || (type && !first);
+    if (forSomeoneElse && type) return buildSelfServiceIntent("staff_shifts_question", text, now);
+    if (forSomeoneElse || /\b(?:shift\s+overview|staff\s+shifts)\b/.test(lower)) return buildSelfServiceIntent("staff_shifts_overview", text, now);
+    if (first || /\b(?:shifts?|hours)\b/.test(lower)) return buildSelfServiceIntent("my_shifts", text, now);
+  }
+  // Account operations such as "edit my passport" stay with the staff workspace (Management only).
+  if (DOC.test(lower) && !ACCOUNT_VERB.test(lower)) {
+    if (/\bmissing\b|\bincomplete\b|\boutstanding\b|\bmore\s+(?:documents|docs)\b|\bneed\s+to\s+(?:send|upload|submit|provide)\b|\bare\s+my\s+(?:documents|docs)\s+complete\b|\bstill\s+need\b/.test(lower) && (first || /\bdocuments?\b/.test(lower)) && !person.other) return { intent: "missing_documents" };
+    if (first && !person.other) return { intent: "documents_redirect" };
+    if (POSSESSIVE.test(text) || OTHER_REFERENCE.test(lower) || /\b(?:colleagues?|co-?workers?)\b/.test(lower)) return { intent: "staff_documents" };
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------- shift questions (fixed calculations)
+const hundredths = (value) => Math.round(Number(value) * 100);
+const hoursText = (cents) => (cents / 100).toFixed(2);
+const validHours = (value) => typeof value === "string" && /^\d{1,4}(?:\.\d{1,2})?$/.test(value);
+const SAFE_TEXT = (value) => (typeof value === "string" && value.length <= 120 ? value.replace(/[\r\n]+/g, " ") : "");
+const personLine = (person) => `${SAFE_TEXT(person.name) || "Unnamed"}${SAFE_TEXT(person.job_role) ? ` (${SAFE_TEXT(person.job_role)})` : ""}`;
+
+export function answerShiftQuestion(type, payload, period) {
+  if (!Array.isArray(payload?.staff)) throw new Error("The shifts are unavailable.");
+  const people = payload.staff.map((person) => ({ ...person, cents: validHours(person?.total_hours) ? hundredths(person.total_hours) : 0 }));
+  const worked = people.filter((person) => person.cents > 0);
+  const where = period.label || `${period.from} to ${period.to}`;
+  const list = (rows) => rows.slice(0, 5).map((person) => `• ${personLine(person)}: ${hoursText(person.cents)} hours`).join("\n");
+  if (type === "most_hours" || type === "fewest_hours") {
+    if (!worked.length) return `Nobody has recorded shifts for ${where}.`;
+    const target = type === "most_hours" ? Math.max(...worked.map((p) => p.cents)) : Math.min(...worked.map((p) => p.cents));
+    const rows = worked.filter((person) => person.cents === target);
+    return `${type === "most_hours" ? "Most" : "Fewest"} hours for ${where}:\n${list(rows)}${rows.length > 5 ? "\nShowing the first 5 who tie." : ""}`;
+  }
+  if (type === "total_hours") {
+    const total = worked.reduce((sum, person) => sum + person.cents, 0);
+    return `Total for ${where}: ${hoursText(total)} hours across ${worked.length} staff member${worked.length === 1 ? "" : "s"} with shifts.`;
+  }
+  if (type === "average_hours") {
+    if (!worked.length) return `Nobody has recorded shifts for ${where}.`;
+    const total = worked.reduce((sum, person) => sum + person.cents, 0);
+    return `Average for ${where}: ${hoursText(Math.round(total / worked.length))} hours per staff member with shifts (${worked.length} staff).`;
+  }
+  if (type === "who_worked") {
+    const rows = people.filter((person) => Array.isArray(person.shifts) && person.shifts.some((shift) => shift?.date === period.from)).map((person) => ({ ...person, cents: person.shifts.filter((shift) => shift.date === period.from && validHours(shift.hours)).reduce((sum, shift) => sum + hundredths(shift.hours), 0) }));
+    if (!rows.length) return `Nobody has a shift on ${period.from}.`;
+    return `Working on ${period.from}:\n${list(rows)}${rows.length > 5 ? `\n…and ${rows.length - 5} more.` : ""}`;
+  }
+  throw new Error("That shift question is not supported.");
+}
+
+// ---------------------------------------------------------------- replies
+const money = (value) => (typeof value === "string" && /^\d{1,9}(?:\.\d{1,2})?$/.test(value) ? `GBP ${value}` : null);
+const linkAction = (label, href) => ({ type: "link", label, href });
+const downloadAction = (label, path, filename) => ({ type: "download", label, path, filename });
+const monthLabel = (month) => { const [year, index] = month.split("-").map(Number); return `${MONTHS[index - 1][0].toUpperCase()}${MONTHS[index - 1].slice(1)} ${year}`; };
+const unavailable = (what) => ({ status: 503, body: { error: `${what} is unavailable right now. Please try again.` } });
+
+function payslipLine(item) {
+  const gross = money(item?.gross_pay);
+  return `• ${monthLabel(item.month)}: ${validHours(item.hours) ? item.hours : "unavailable"} hours, gross pay ${gross || "not recorded"}`;
+}
+const validMonth = (value) => typeof value === "string" && /^20\d{2}-(?:0[1-9]|1[0-2])$/.test(value);
+
+function monthReply(payload, month, pdfPath, source, owner) {
+  const own = owner === "";
+  const item = Array.isArray(payload?.payslips) ? payload.payslips.find((entry) => entry?.month === month) : null;
+  if (!Array.isArray(payload?.payslips)) throw new Error("Payslips are unavailable.");
+  if (!item || !validHours(item.hours)) return { body: { text: own ? `You have no payslip for ${monthLabel(month)}.` : `${owner}There is no payslip for ${monthLabel(month)}.`, source } };
+  const gross = money(item.gross_pay);
+  const text = `${own ? "Your payslip for " : owner}${monthLabel(month)}: ${item.hours} hours worked, gross pay ${gross || "not recorded"}. ${DEMO_NOTICE}`;
+  return { body: { text, source, actions: gross ? [downloadAction(`Download payslip PDF (${month})`, pdfPath, `payslip-${month}.pdf`)] : [] } };
+}
+
+function overviewReply(payload, period) {
+  if (!Array.isArray(payload?.staff)) throw new Error("The shifts are unavailable.");
+  const rows = payload.staff.filter((person) => validHours(person?.total_hours) && hundredths(person.total_hours) > 0);
+  if (!rows.length) return `No shifts are recorded for ${period.label || `${period.from} to ${period.to}`}.`;
+  return `Staff shifts for ${period.label || `${period.from} to ${period.to}`}:\n${rows.slice(0, 15).map((person) => `• ${personLine(person)}: ${person.total_hours} hours`).join("\n")}${rows.length > 15 ? `\nShowing the first 15 of ${rows.length}.` : ""}`;
+}
+
+// call(target) performs the protected backend request with the user's own session and resolves {body} or {error,status}.
+export async function runSelfService(intent, call) {
+  const failed = (result) => ({ status: result.status || 503, body: { error: result.error || "That request is unavailable right now." } });
+  if (intent.problem) return { body: { text: intent.problem, source: intent.intent } };
+  try {
+    switch (intent.intent) {
+      case "documents_redirect":
+        return { body: { text: "Your documents are on the Personal Documents page. I can't open or send files in chat.", source: intent.intent, actions: [linkAction("Open Personal Documents", DOCUMENTS_PATH)] } };
+      case "staff_documents":
+        return { body: { text: "Staff documents are on the Personal Documents page, where you can choose a staff member. I can't open or send files in chat.", source: intent.intent, actions: [linkAction("Open Personal Documents", DOCUMENTS_PATH)] } };
+      case "missing_documents": {
+        const result = await call({ path: "/me/documents", method: "GET" });
+        if (result.error) return failed(result);
+        if (!Array.isArray(result.body?.missing_documents)) return unavailable("Your document check");
+        const missing = result.body.missing_documents.filter((type) => typeof type === "string").slice(0, 10).map(documentLabel);
+        const text = missing.length ? `Still needed: ${missing.join(", ")}. You can add them on the Personal Documents page.` : "All required documents are on file. You can review them on the Personal Documents page.";
+        return { body: { text, source: intent.intent, actions: [linkAction("Open Personal Documents", DOCUMENTS_PATH)] } };
+      }
+      case "my_payslips": {
+        const result = await call({ path: "/me/payslips", method: "GET" });
+        if (result.error) return failed(result);
+        if (!Array.isArray(result.body?.payslips)) return unavailable("Your payslips");
+        const items = result.body.payslips.filter((item) => validMonth(item?.month)).slice(0, 12);
+        return { body: { text: items.length ? `Your payslips:\n${items.map(payslipLine).join("\n")}\n${DEMO_NOTICE} Ask for one month as a PDF, for example “payslip for ${items[0].month} as PDF”.` : "You have no payslips yet.", source: intent.intent } };
+      }
+      case "my_payslip_month":
+      case "my_payslip_pdf": {
+        const result = await call({ path: "/me/payslips", method: "GET" });
+        if (result.error) return failed(result);
+        return { ...monthReply(result.body, intent.month, `/me/payslips/${intent.month}.pdf`, intent.intent, "") };
+      }
+      case "my_shifts": {
+        const result = await call({ path: `/me/shifts?${new URLSearchParams({ from: intent.from, to: intent.to })}`, method: "GET" });
+        if (result.error) return failed(result);
+        if (!Array.isArray(result.body?.shifts) || !validHours(result.body?.total_hours)) return unavailable("Your shifts");
+        const shifts = result.body.shifts.slice(0, 14);
+        const lines = shifts.map((shift) => `• ${shift.date}: ${shift.start}–${shift.end} (${shift.hours} hours)`);
+        const text = shifts.length ? `Your shifts for ${intent.label || `${intent.from} to ${intent.to}`}:\n${lines.join("\n")}${result.body.shifts.length > shifts.length ? `\nShowing the first ${shifts.length} of ${result.body.shifts.length}.` : ""}\nTotal: ${result.body.total_hours} hours.` : `You have no shifts for ${intent.label || `${intent.from} to ${intent.to}`}.`;
+        return { body: { text, source: intent.intent } };
+      }
+      case "staff_payslips": {
+        if (!intent.query) return { body: { text: "Which staff member? Give their name, for example “show Alex Example's payslips”.", source: intent.intent } };
+        const lookup = await call({ path: `/staff/chat-lookup?${new URLSearchParams({ query: intent.query })}`, method: "GET" });
+        if (lookup.error) return failed(lookup);
+        const matches = Array.isArray(lookup.body?.matches) ? lookup.body.matches : null;
+        if (!matches) return unavailable("The staff search");
+        if (!matches.length) return { body: { text: "No staff member matched that name. Check the spelling and try again.", source: intent.intent } };
+        if (matches.length > 1) return { body: { text: `Several people match. Which one do you mean?\n${matches.slice(0, 5).map((person) => `• ${SAFE_TEXT(person.full_name)}${SAFE_TEXT(person.staff_role_name) ? ` (${SAFE_TEXT(person.staff_role_name)})` : ""}`).join("\n")}\nAsk again with the full name.`, source: intent.intent } };
+        const person = matches[0];
+        if (!Number.isInteger(person?.id) || person.id < 1) return unavailable("The staff search");
+        const result = await call({ path: `/staff/${person.id}/payslips`, method: "GET" });
+        if (result.error) return failed(result);
+        const who = `${SAFE_TEXT(person.full_name)}${SAFE_TEXT(person.staff_role_name) ? ` (${SAFE_TEXT(person.staff_role_name)})` : ""}: `;
+        if (intent.month) return monthReply(result.body, intent.month, `/staff/${person.id}/payslips/${intent.month}.pdf?source=chat`, intent.intent, who);
+        if (!Array.isArray(result.body?.payslips)) return unavailable("Payslips");
+        const items = result.body.payslips.filter((item) => validMonth(item?.month)).slice(0, 12);
+        return { body: { text: items.length ? `${who}payslips:\n${items.map(payslipLine).join("\n")}\n${DEMO_NOTICE}` : `${who}no payslips yet.`, source: intent.intent } };
+      }
+      case "staff_shifts_overview":
+      case "staff_shifts_question": {
+        const result = await call({ path: `/staff/shifts?${new URLSearchParams({ from: intent.from, to: intent.to })}`, method: "GET" });
+        if (result.error) return failed(result);
+        const text = intent.intent === "staff_shifts_overview" ? overviewReply(result.body, intent) : answerShiftQuestion(intent.type, result.body, intent);
+        return { body: { text, source: intent.intent } };
+      }
+      default: return { body: { text: helpText(null), source: "unknown" } };
+    }
+  } catch {
+    return unavailable("That request");
+  }
+}

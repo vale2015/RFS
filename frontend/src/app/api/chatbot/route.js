@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { verifyChatbotManager } from "@/lib/chatbot-access.mjs";
+import { verifyChatbotUser } from "@/lib/chatbot-access.mjs";
+import { buildSelfServiceIntent, helpText, intentAllowed, REFUSAL_TEXT, runSelfService, SELF_SERVICE_INTENTS } from "@/lib/chatbot-self-service.mjs";
 import { classifyChatbotMessage, chatbotReadTarget, summarizeChatbotResult, validChatbotContext } from "@/lib/chatbot-read.mjs";
 import { detectSensitiveInput, SENSITIVE_INPUT_CATEGORY, SENSITIVE_INPUT_REPLY } from "@/lib/sensitive-input.mjs";
 import { classifyWithCloudflare, cloudflareModelAvailable, taskSignals, modelFailureDiagnostics } from "@/lib/chatbot-model.mjs";
@@ -12,9 +13,9 @@ function reply(body, status) {
   });
 }
 
-async function managerAccess() {
+async function chatbotAccess() {
   const token = (await cookies()).get("rfs_session")?.value;
-  const access = await verifyChatbotManager({ token, backendApiUrl: process.env.BACKEND_API_URL });
+  const access = await verifyChatbotUser({ token, backendApiUrl: process.env.BACKEND_API_URL });
   return { ...access, token };
 }
 
@@ -34,9 +35,9 @@ async function backendRequest(token, target) {
 }
 
 export async function GET() {
-  const access = await managerAccess();
+  const access = await chatbotAccess();
   if (access.status !== 200) return reply({ error: access.error }, access.status);
-  return reply({ conversation_enabled: true, model_enabled: cloudflareModelAvailable() }, 200);
+  return reply({ conversation_enabled: true, model_enabled: access.role === "manager" && cloudflareModelAvailable() }, 200);
 }
 
 export async function POST(request) {
@@ -45,7 +46,7 @@ export async function POST(request) {
     return reply({ error: "Invalid request origin." }, 403);
   }
 
-  const access = await managerAccess();
+  const access = await chatbotAccess();
   if (access.status !== 200) return reply({ error: access.error }, access.status);
   const contentType = request.headers.get("content-type") || "";
   if (!contentType.startsWith("application/json")) return reply({ error: "Send a JSON message." }, 415);
@@ -66,8 +67,13 @@ export async function POST(request) {
 
   let intent = classifyChatbotMessage(body.message, context);
   if (intent.error) return reply({ error: intent.error }, 400);
+  // #85 default deny: the intent must be allowed for this user's role and permissions before anything else happens.
+  // A refusal makes no backend call and names no other person.
+  const refuse = () => reply({ text: REFUSAL_TEXT, category: "not_permitted" }, 200);
+  if (!intentAllowed(access, intent.intent)) return refuse();
   if (intent.intent === "new_chat") return reply({ reset: true }, 200);
-  if (intent.intent === "unknown" && cloudflareModelAvailable()) {
+  // The AI model is Management-only (its budget route needs a Management permission) and only ever labels a message.
+  if (intent.intent === "unknown" && access.role === "manager" && cloudflareModelAvailable()) {
     if (taskSignals(body.message)) {
       let budget;
       try { budget = await backendRequest(access.token, { path: "/staff/chat-model-budget", method: "POST", body: {} }); }
@@ -77,7 +83,12 @@ export async function POST(request) {
         if (budget.retryAfter && /^\d{1,6}$/.test(budget.retryAfter)) response.headers.set("Retry-After", budget.retryAfter);
         return response;
       }
-      try { intent = { intent: await classifyWithCloudflare(taskSignals(body.message)) }; }
+      try {
+        const label = await classifyWithCloudflare(taskSignals(body.message));
+        // The label is accepted only if this role may use it. Parameters come from the local parser, never the model.
+        if (!intentAllowed(access, label)) return refuse();
+        intent = SELF_SERVICE_INTENTS.includes(label) ? buildSelfServiceIntent(label, body.message) : { intent: label };
+      }
       catch (error) {
         const diagnostics = modelFailureDiagnostics(error);
         const category = diagnostics.category;
@@ -86,6 +97,12 @@ export async function POST(request) {
       }
     }
   }
+
+  if (SELF_SERVICE_INTENTS.includes(intent.intent)) {
+    const outcome = await runSelfService(intent, (target) => backendRequest(access.token, target));
+    return reply(outcome.body, outcome.status || 200);
+  }
+  if (intent.intent === "unknown" && access.role !== "manager") return reply({ text: helpText(access) }, 200);
 
   let target = chatbotReadTarget(intent);
   if (target.resolve === "choose_report_date") {

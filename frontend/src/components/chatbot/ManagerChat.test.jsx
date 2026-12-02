@@ -1,12 +1,14 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom/vitest";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import ManagerChat from "./ManagerChat";
 import useSession from "@/hooks/useSession";
+import { PERMISSIONS } from "@/lib/permissions";
 
 vi.mock("@/hooks/useSession", () => ({ default: vi.fn() }));
+vi.mock("next/link", () => ({ default: ({ children, href, onClick, className }) => <a className={className} href={href} onClick={onClick}>{children}</a> }));
 vi.mock("@/components/staff/StaffManagement", () => ({ default: () => <div>Secure staff workspace</div> }));
 vi.mock("@/lib/report-download", () => ({ downloadManagementReport: vi.fn(), downloadSavedReport: vi.fn() }));
 
@@ -357,4 +359,145 @@ test("after staff management is opened the guard also applies to free chat text,
     expect(screen.queryByText(text)).not.toBeInTheDocument();
   }
   expect(posts()).toHaveLength(0);
+});
+
+const OWN_PERMISSIONS = [PERMISSIONS.VIEW_OWN_PROFILE, PERMISSIONS.VIEW_OWN_DOCUMENTS, PERMISSIONS.VIEW_OWN_PAYSLIPS, PERMISSIONS.VIEW_OWN_SHIFTS];
+
+test.each(["staff", "supervisor"])("%s with own-data permissions sees the assistant with only own prompts and no staff controls", async (role) => {
+  const user = userEvent.setup();
+  useSession.mockReturnValue({ user: { id: 9, role, permissions: OWN_PERMISSIONS } });
+  render(<ManagerChat />);
+  await user.click(screen.getByRole("button", { name: "Open RFS assistant" }));
+  await chatReady();
+  expect(screen.getByRole("dialog", { name: "RFS AI" })).toBeInTheDocument();
+  expect(screen.getByText("Your pay, shifts and documents")).toBeInTheDocument();
+  const prompts = within(screen.getByLabelText("Suggested requests")).getAllByRole("button").map((button) => button.textContent);
+  expect(prompts).toEqual(["Show my payslips", "My shifts this week", "Are my documents complete?"]);
+  expect(screen.queryByRole("button", { name: "Manage staff" })).not.toBeInTheDocument();
+  expect(screen.queryByText(/manager/i)).not.toBeInTheDocument();
+  expect(screen.queryByText(/reports or help you manage your staff/)).not.toBeInTheDocument();
+});
+
+test("a staff user typing a staff command goes to the server and never opens the Management staff flow", async () => {
+  const user = userEvent.setup();
+  useSession.mockReturnValue({ user: { id: 9, role: "staff", permissions: OWN_PERMISSIONS } });
+  fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ conversation_enabled: true }) });
+  fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ text: "You can only see your own documents, payslips and shifts." }) });
+  render(<ManagerChat />);
+  await user.click(screen.getByRole("button", { name: "Open RFS assistant" }));
+  await chatReady();
+  await user.type(screen.getByRole("textbox", { name: "Your message" }), "manage staff");
+  await user.click(screen.getByRole("button", { name: "Send" }));
+  expect(await screen.findByText(/only see your own/)).toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Private staff conversation" })).not.toBeInTheDocument();
+});
+
+test("staff sees only own prompts when one permission is missing", async () => {
+  const user = userEvent.setup();
+  useSession.mockReturnValue({ user: { id: 9, role: "staff", permissions: [PERMISSIONS.VIEW_OWN_PAYSLIPS] } });
+  render(<ManagerChat />);
+  await user.click(screen.getByRole("button", { name: "Open RFS assistant" }));
+  await chatReady();
+  expect(within(screen.getByLabelText("Suggested requests")).getAllByRole("button").map((button) => button.textContent)).toEqual(["Show my payslips"]);
+});
+
+test("management keeps its prompts and gains the own-data ones", async () => {
+  const user = userEvent.setup();
+  useSession.mockReturnValue({ user: { id: 7, role: "manager", permissions: [...OWN_PERMISSIONS, PERMISSIONS.VIEW_STAFF_SHIFTS] } });
+  render(<ManagerChat />);
+  await user.click(screen.getByRole("button", { name: "Open RFS assistant" }));
+  await chatReady();
+  const prompts = within(screen.getByLabelText("Suggested requests")).getAllByRole("button").map((button) => button.textContent);
+  expect(prompts).toEqual(["Manage staff", "Check today's bookings", "Show reservation forecast", "Suggest staffing for this week", "Generate a report", "Show my payslips", "My shifts this week", "Are my documents complete?", "Staff shifts this week"]);
+  expect(screen.getByText(/Hi there! I’m your RFS Assistant! I’m here to make your day easier/)).toBeInTheDocument();
+});
+
+test("structured reply actions render only when allowlisted, with the pay notice", async () => {
+  const user = userEvent.setup();
+  useSession.mockReturnValue({ user: { id: 9, role: "staff", permissions: OWN_PERMISSIONS } });
+  fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ conversation_enabled: true }) });
+  fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ text: "Your payslip for October 2026: 10.00 hours worked, gross pay GBP 100.00.", source: "my_payslip_month", actions: [
+    { type: "download", label: "Download payslip PDF (2026-10)", path: "/me/payslips/2026-10.pdf", filename: "payslip-2026-10.pdf" },
+    { type: "link", label: "Phish", href: "https://evil.example" },
+    { type: "download", label: "Other", path: "/staff/9/payslips/2026-10.pdf?source=chat" },
+  ] }) });
+  render(<ManagerChat />);
+  await user.click(screen.getByRole("button", { name: "Open RFS assistant" }));
+  await chatReady();
+  await user.type(screen.getByRole("textbox", { name: "Your message" }), "payslip for October");
+  await user.click(screen.getByRole("button", { name: "Send" }));
+  expect(await screen.findByRole("button", { name: "Download payslip PDF for October 2026" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "View payslip PDF for October 2026" })).toBeInTheDocument();
+  expect(screen.getAllByRole("button", { name: /payslip PDF/ })).toHaveLength(2);
+  expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  expect(screen.getByRole("note")).toHaveTextContent("Demonstration payslip, not a legal document.");
+});
+
+test("a documents link reply closes the panel when followed and the link target is the Personal Documents page", async () => {
+  const user = userEvent.setup();
+  useSession.mockReturnValue({ user: { id: 9, role: "supervisor", permissions: OWN_PERMISSIONS } });
+  fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ conversation_enabled: true }) });
+  fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ text: "Your documents are on the Personal Documents page.", source: "documents_redirect", actions: [{ type: "link", label: "Open Personal Documents", href: "/dashboard/personal-documents" }] }) });
+  render(<ManagerChat />);
+  await user.click(screen.getByRole("button", { name: "Open RFS assistant" }));
+  await chatReady();
+  await user.type(screen.getByRole("textbox", { name: "Your message" }), "where are my documents");
+  await user.click(screen.getByRole("button", { name: "Send" }));
+  const link = await screen.findByRole("link", { name: "Open Personal Documents" });
+  expect(link).toHaveAttribute("href", "/dashboard/personal-documents");
+  await user.click(link);
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+test("the panel stays a labelled dialog at a 400px viewport", async () => {
+  vi.stubGlobal("innerWidth", 400);
+  const user = userEvent.setup();
+  useSession.mockReturnValue({ user: { id: 9, role: "staff", permissions: OWN_PERMISSIONS } });
+  render(<ManagerChat />);
+  await user.click(screen.getByRole("button", { name: "Open RFS assistant" }));
+  await chatReady();
+  expect(screen.getByRole("dialog", { name: "RFS AI" })).toBeInTheDocument();
+  expect(screen.getByRole("textbox", { name: "Your message" })).toHaveFocus();
+  expect(screen.getByRole("button", { name: "Close assistant" })).toBeInTheDocument();
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+test("a role without own-data permissions never sees the launcher", () => {
+  useSession.mockReturnValue({ user: { id: 9, role: "staff", permissions: [PERMISSIONS.VIEW_OWN_PROFILE] } });
+  render(<ManagerChat />);
+  expect(screen.queryByRole("button", { name: "Open RFS assistant" })).not.toBeInTheDocument();
+});
+
+const MANAGER_GREETING = /I can handle reports or help you manage your staff/;
+const OWN_GREETING = /I can show your payslips and shifts, check your documents/;
+
+test.each([
+  ["manager", { id: 7, role: "manager", permissions: OWN_PERMISSIONS }, MANAGER_GREETING, OWN_GREETING],
+  ["staff", { id: 9, role: "staff", permissions: OWN_PERMISSIONS }, OWN_GREETING, MANAGER_GREETING],
+  ["supervisor", { id: 9, role: "supervisor", permissions: OWN_PERMISSIONS }, OWN_GREETING, MANAGER_GREETING],
+])("the opening greeting follows a session that resolves after mount (%s)", async (_role, resolved, expected, other) => {
+  const user = userEvent.setup();
+  useSession.mockReturnValue({ user: null });
+  const { rerender } = render(<ManagerChat />);
+  useSession.mockReturnValue({ user: resolved });
+  rerender(<ManagerChat />);
+  await user.click(screen.getByRole("button", { name: "Open RFS assistant" }));
+  await chatReady();
+  expect(screen.getByText(expected)).toBeInTheDocument();
+  expect(screen.queryByText(other)).not.toBeInTheDocument();
+});
+
+test.each(["staff", "supervisor"])("%s never opens the staff workspace even if a reply says workspace staff", async (role) => {
+  const user = userEvent.setup();
+  useSession.mockReturnValue({ user: { id: 9, role, permissions: OWN_PERMISSIONS } });
+  fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ conversation_enabled: true }) });
+  fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ text: "Opening staff.", workspace: "staff", search: "Ana" }) });
+  render(<ManagerChat />);
+  await user.click(screen.getByRole("button", { name: "Open RFS assistant" }));
+  await chatReady();
+  await user.type(screen.getByRole("textbox", { name: "Your message" }), "show staff records");
+  await user.click(screen.getByRole("button", { name: "Send" }));
+  expect(await screen.findByText("Opening staff.")).toBeInTheDocument();
+  expect(screen.queryByText("Secure staff workspace")).not.toBeInTheDocument();
 });

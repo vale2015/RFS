@@ -4,11 +4,14 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import useSession from "@/hooks/useSession";
 import { hasPermission, PERMISSIONS, ROLES } from "@/lib/permissions";
+import { canUseAssistant } from "@/lib/chatbot-actions.mjs";
 
 const PANEL_ID = "rfs-assistant-panel";
 const DESTINATIONS = [
   { label: "Reports", detail: "Build a management report", href: "/dashboard/reports", permission: PERMISSIONS.VIEW_REPORTS },
   { label: "Staff", detail: "Manage your team", href: "/dashboard/staff", permission: PERMISSIONS.MANAGE_STAFF_ACCOUNTS },
+  { label: "Payslips", detail: "View your payslips", href: "/dashboard/payslips", permission: PERMISSIONS.VIEW_OWN_PAYSLIPS },
+  { label: "Personal documents", detail: "Your documents", href: "/dashboard/personal-documents", permission: PERMISSIONS.VIEW_OWN_DOCUMENTS },
 ];
 
 export default function ChatbotShell() {
@@ -63,7 +66,7 @@ export default function ChatbotShell() {
     };
   }, [isOpen, closePanel]);
 
-  if (user?.role !== ROLES.MANAGER) return null;
+  if (!canUseAssistant(user)) return null;
 
   const openPanel = () => {
     setStatus("loading");
@@ -97,7 +100,7 @@ export default function ChatbotShell() {
         <section className="chatbot-panel" id={PANEL_ID} role="dialog" aria-modal="false" aria-labelledby="chatbot-title">
           <header className="chatbot-panel-header">
             <div>
-              <p className="chatbot-eyebrow">MANAGER ASSISTANT · PREVIEW</p>
+              <p className="chatbot-eyebrow">{user.role === ROLES.MANAGER ? "MANAGER ASSISTANT · PREVIEW" : "ASSISTANT · PREVIEW"}</p>
               <h2 id="chatbot-title">Ask RFS</h2>
             </div>
             <button ref={closeRef} className="chatbot-close" type="button" aria-label="Close assistant" onClick={closePanel}>×</button>
