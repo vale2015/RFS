@@ -52,7 +52,7 @@ def test_permission_matrix_for_every_job_role(name, branch, area, access):
         assert access == ps.ROLE_SUPERVISOR
         assert granted == set(ps.permissions_for_role(ps.ROLE_SUPERVISOR))
     elif name not in MANAGEMENT_ROLES:
-        assert granted == {ps.VIEW_OWN_PROFILE, ps.VIEW_OWN_DOCUMENTS, ps.VIEW_OWN_PAYSLIPS}  # #84 own-data views
+        assert granted == {ps.VIEW_OWN_PROFILE, ps.VIEW_OWN_DOCUMENTS, ps.VIEW_OWN_PAYSLIPS, ps.VIEW_OWN_SHIFTS}  # #84 own-data views
 
 
 def test_new_permissions_held_only_by_manager_access_level():

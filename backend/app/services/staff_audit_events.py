@@ -20,6 +20,7 @@ STAFF_PAYSLIP_VIEWED = "staff_payslip_viewed"  # #84: Management downloading ano
 
 DOCUMENT_TYPES = ("passport", "right_to_work", "tax_number", "employment_contract", "cv")
 DOCUMENT_CONTENT_TYPES = ("application/pdf", "image/jpeg", "image/png")
+AUDIT_SOURCES = ("chat",)  # #85: a payslip view or download started from the chatbot
 VIEW_MODES = ("view",)  # #87: an in-browser view, recorded apart from a download
 DOCUMENT_DELETE_REASONS = ("draft_cancelled", "draft_expired", "retention", "management")
 
@@ -96,7 +97,7 @@ AUDIT_EVENT_SCHEMA = {
         {"document_id": _uuid, "doc_type": _DOC_TYPE,
          "reason": _choice(DOCUMENT_DELETE_REASONS)},
         {"chat_action_id": _uuid}),
-    STAFF_PAYSLIP_VIEWED: ({"month": _month}, {"mode": _choice(VIEW_MODES)}),
+    STAFF_PAYSLIP_VIEWED: ({"month": _month}, {"mode": _choice(VIEW_MODES), "source": _choice(AUDIT_SOURCES)}),
 }
 STAFF_AUDIT_ACTIONS = frozenset(AUDIT_EVENT_SCHEMA)
 

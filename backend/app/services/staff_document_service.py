@@ -164,7 +164,10 @@ def list_own_documents(actor_id):
         rows = db.execute(text("""SELECT id,doc_type,state,content_type,size_bytes,uploaded_at
             FROM public.staff_documents WHERE user_id=:id AND state='stored'
             ORDER BY doc_type,uploaded_at DESC"""), {"id": actor_id}).mappings().all()
-        return {"documents": [_public_document(dict(row)) for row in rows]}
+        documents = [_public_document(dict(row)) for row in rows]
+        # #85: the same required-document rule as the Management staff list.
+        stored = {d["doc_type"] for d in documents}
+        return {"documents": documents, "missing_documents": completeness_flags(True, stored)["missing_documents"]}
 
 
 def issue_own_document_url(document_id, actor_id, client=None, inline=False):

@@ -15,7 +15,7 @@ from sqlalchemy import text
 
 from app.db.dbcon import SessionLocal
 from app.services import staff_audit_events as events
-from app.services.permission_service import VIEW_OWN_PAYSLIPS, VIEW_STAFF_PAYSLIPS, VIEW_STAFF_SHIFTS
+from app.services.permission_service import VIEW_OWN_PAYSLIPS, VIEW_OWN_SHIFTS, VIEW_STAFF_PAYSLIPS, VIEW_STAFF_SHIFTS
 from app.services.staff_profile_service import _audit_event, _authorize
 from app.services.staff_service import StaffConflict, StaffNotFound
 from app.services.staff_validation_service import StaffValidationError
@@ -119,7 +119,7 @@ def list_staff_payslips(user_id, actor_id):
     return _list_months(VIEW_STAFF_PAYSLIPS, user_id, actor_id)
 
 
-def _payslip_data(permission, user_id, actor_id, month, audit, inline=False):
+def _payslip_data(permission, user_id, actor_id, month, audit, inline=False, source=None):
     month, first, following = parse_month(month)
     with SessionLocal() as db:
         try:
@@ -135,7 +135,7 @@ def _payslip_data(permission, user_id, actor_id, month, audit, inline=False):
                 raise PayNotRecorded("A pay rate has not been recorded for this person.")
             if audit:
                 _audit_event(db, actor_id, user_id, events.STAFF_PAYSLIP_VIEWED, month=month,
-                             mode="view" if inline else None)
+                             mode="view" if inline else None, source=source)
             db.commit()
             hours = Decimal(row["hours"])
             return {"month": month, "name": person["full_name"], "job_role": person["role_name"],
@@ -150,9 +150,9 @@ def own_payslip_pdf(actor_id, month):
     return render_payslip_pdf(_payslip_data(VIEW_OWN_PAYSLIPS, actor_id, actor_id, month, False))
 
 
-def staff_payslip_pdf(user_id, actor_id, month, inline=False):
-    """Management download (or in-browser view, #87) of another person's payslip; audited (month and mode only)."""
-    return render_payslip_pdf(_payslip_data(VIEW_STAFF_PAYSLIPS, user_id, actor_id, month, True, inline))
+def staff_payslip_pdf(user_id, actor_id, month, inline=False, source=None):
+    """Management download (or in-browser view, #87) of another person's payslip; audited (month, mode and source only)."""
+    return render_payslip_pdf(_payslip_data(VIEW_STAFF_PAYSLIPS, user_id, actor_id, month, True, inline, source))
 
 
 def render_payslip_pdf(data):
@@ -254,3 +254,21 @@ def staff_shifts_overview(date_from, date_to, actor_id):
                 entry["hourly_equivalent"] = _fmt(hourly_rate_for(pay))
             staff.append(entry)
         return {"from": first.isoformat(), "to": last.isoformat(), "staff": staff, "currency": "GBP"}
+
+
+def own_shifts(date_from, date_to, actor_id):
+    """#85: the session user's own shifts and total hours in a bounded period.
+
+    The user id is always ``actor_id`` (the session), never a request value.
+    """
+    first, last = _check_period(date_from, date_to)
+    with SessionLocal() as db:
+        _authorize(db, actor_id, VIEW_OWN_SHIFTS)
+        person = _require_user(db, actor_id)
+        rows = db.execute(text("""SELECT shift_date,start_time,end_time,hours FROM public.staff_shifts
+            WHERE user_id=:id AND shift_date>=:first AND shift_date<=:last ORDER BY shift_date,start_time"""),
+                          {"id": actor_id, "first": first, "last": last}).mappings().all()
+        shifts = [{"date": row["shift_date"].isoformat(), "start": _hhmm(row["start_time"]), "end": _hhmm(row["end_time"]),
+                   "hours": _fmt(Decimal(row["hours"])), "job_role": person["role_name"]} for row in rows]
+        total = sum((Decimal(s["hours"]) for s in shifts), Decimal("0.00"))
+        return {"from": first.isoformat(), "to": last.isoformat(), "shifts": shifts, "total_hours": _fmt(total)}

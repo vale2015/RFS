@@ -42,6 +42,16 @@ def parse_view_mode():
     raise StaffValidationError({"mode": "Choose view or download."})
 
 
+def parse_source():
+    """#85: ``?source=chat`` tags the audit row of a Management payslip view; absent means no tag."""
+    value = request.args.get("source")
+    if value is None:
+        return None
+    if value == "chat":
+        return value
+    raise StaffValidationError({"source": "Use source=chat or omit it."})
+
+
 def own_documents_controller():
     return _respond(lambda: list_own_documents(_actor()))
 
@@ -63,7 +73,7 @@ def own_payslip_pdf_controller(month):
 
 
 def staff_payslip_pdf_controller(user_id, month):
-    return _inline_pdf(lambda inline: payroll.staff_payslip_pdf(user_id, _actor(), month, inline), month)
+    return _inline_pdf(lambda inline: payroll.staff_payslip_pdf(user_id, _actor(), month, inline, parse_source()), month)
 
 
 def _inline_pdf(render, month):
@@ -79,3 +89,8 @@ def _inline_pdf(render, month):
 
 def shifts_controller():
     return _respond(lambda: payroll.staff_shifts_overview(request.args.get("from"), request.args.get("to"), _actor()))
+
+
+def own_shifts_controller():
+    # Only from/to are read; a user id in the request is ignored by design.
+    return _respond(lambda: payroll.own_shifts(request.args.get("from"), request.args.get("to"), _actor()))

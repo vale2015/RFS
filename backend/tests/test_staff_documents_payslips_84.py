@@ -141,6 +141,9 @@ class FakeDB:
             return Result(out)
         if sql.startswith("SELECT user_id,shift_date,start_time,end_time,hours FROM public.staff_shifts"):
             return Result([dict(r) for r in s.shifts if p["first"] <= r["shift_date"] <= p["last"]])
+        if sql.startswith("SELECT shift_date,start_time,end_time,hours FROM public.staff_shifts"):
+            rows = [r for r in s.shifts if r["user_id"] == p["id"] and p["first"] <= r["shift_date"] <= p["last"]]
+            return Result([dict(r) for r in sorted(rows, key=lambda r: (r["shift_date"], r["start_time"]))])
         raise AssertionError("unexpected SQL: " + sql)
 
 
@@ -475,3 +478,110 @@ def test_management_payslip_view_is_audited_apart_from_a_download(client, state)
     for role in ("staff", "supervisor"):
         assert client.get("/api/staff/5/payslips/2026-10.pdf?inline=1", headers=auth(role)).status_code == 403
     assert len(state.audit) == 2
+
+
+# ---- #85 P1: own shifts, missing documents, chat source tag -----------------------------------
+
+def test_view_own_shifts_is_held_by_every_role():
+    assert ps.VIEW_OWN_SHIFTS == "view_own_shifts"
+    for role in ps.APPLICATION_ROLES:
+        assert ps.VIEW_OWN_SHIFTS in ps.permissions_for_role(role)
+
+
+def test_own_shifts_requires_authentication(client):
+    assert client.get("/api/me/shifts?from=2026-10-01&to=2026-10-31").status_code == 401
+
+
+@pytest.mark.parametrize("role,uid,hours,count", [("staff", 9, "14.50", 2), ("supervisor", 8, "0.00", 0), ("manager", 1, "8.00", 1)])
+def test_own_shifts_return_only_the_session_users_rows(client, role, uid, hours, count):
+    response = client.get("/api/me/shifts?from=2026-10-01&to=2026-10-31&user_id=5&id=5", headers=auth(role))  # ids are ignored
+    body = response.get_json()
+    assert response.status_code == 200 and body["from"] == "2026-10-01" and body["to"] == "2026-10-31"
+    assert body["total_hours"] == hours and len(body["shifts"]) == count
+    role_name = {9: "Waiter", 8: "Supervisor", 1: "Owner"}[uid]
+    assert all(s["job_role"] == role_name for s in body["shifts"])
+    text = response.get_data(as_text=True)
+    assert "example.invalid" not in text and "Pat Pizza" not in text and "user_id" not in text
+    for shift in body["shifts"]:
+        assert set(shift) == {"date", "start", "end", "hours", "job_role"}
+
+
+def test_own_shift_details_and_period_bounds(client):
+    body = client.get("/api/me/shifts?from=2026-10-04&to=2026-11-02", headers=auth("staff")).get_json()
+    assert body["shifts"] == [
+        {"date": "2026-10-04", "start": "17:00", "end": "23:00", "hours": "6.00", "job_role": "Waiter"},
+        {"date": "2026-11-02", "start": "09:00", "end": "12:20", "hours": "3.33", "job_role": "Waiter"}]
+    assert body["total_hours"] == "9.33"
+    empty = client.get("/api/me/shifts?from=2026-01-01&to=2026-01-31", headers=auth("staff")).get_json()
+    assert empty["shifts"] == [] and empty["total_hours"] == "0.00"
+
+
+@pytest.mark.parametrize("query", ["", "?from=2026-10-01", "?to=2026-10-31", "?from=2026-10-31&to=2026-10-01",
+                                   "?from=2026-1-1&to=2026-10-31", "?from=x&to=y", "?from=2026-01-01&to=2026-12-31",
+                                   "?from=2026-02-30&to=2026-03-01", "?from=2026-10-01&to=2027-01-02"])
+@pytest.mark.parametrize("role", ["staff", "supervisor", "manager"])
+def test_own_shifts_validate_the_period(client, role, query):
+    response = client.get("/api/me/shifts" + query, headers=auth(role))
+    assert response.status_code == 400 and response.get_json()["error"]["code"] == "INVALID_STAFF_FIELDS"
+
+
+def test_own_shifts_allow_93_days_and_refuse_suspended_accounts(client):
+    assert client.get("/api/me/shifts?from=2026-10-01&to=2026-12-31", headers=auth("staff")).status_code == 200  # 92 days
+    assert client.get("/api/me/shifts?from=2026-10-01&to=2027-01-01", headers=auth("staff")).status_code == 200  # 93 days
+    assert client.get("/api/me/shifts?from=2026-10-01&to=2026-12-31", headers=auth("suspended")).status_code == 403
+
+
+def test_own_shifts_is_get_only_and_has_no_id_route(client):
+    assert client.post("/api/me/shifts?from=2026-10-01&to=2026-10-31", headers=auth("staff")).status_code == 405
+    assert client.get("/api/me/shifts/5?from=2026-10-01&to=2026-10-31", headers=auth("staff")).status_code == 404
+
+
+@pytest.mark.parametrize("role,expected", [
+    ("staff", ["right_to_work", "tax_number", "cv"]),
+    ("supervisor", ["passport", "right_to_work", "tax_number", "cv"]),
+    ("manager", ["passport", "right_to_work", "tax_number", "cv"])])
+def test_own_documents_list_the_callers_missing_required_documents(client, role, expected):
+    body = client.get("/api/me/documents?user_id=5", headers=auth(role)).get_json()
+    assert body["missing_documents"] == expected
+
+
+def test_missing_documents_follow_the_management_rule(client, state):
+    from app.services.staff_service import REQUIRED_DOCUMENT_TYPES, completeness_flags
+    body = client.get("/api/me/documents", headers=auth("supervisor")).get_json()
+    assert body["missing_documents"] == list(REQUIRED_DOCUMENT_TYPES)
+    for doc_type in ("right_to_work", "tax_number", "cv"):
+        state.documents["x-" + doc_type] = dict(state.documents[DOC_OWN], id="x-" + doc_type, doc_type=doc_type)
+    assert client.get("/api/me/documents", headers=auth("staff")).get_json()["missing_documents"] == []
+    stored = {d["doc_type"] for d in state.documents.values() if d["user_id"] == 9 and d["state"] == "stored"}
+    assert completeness_flags(True, stored)["missing_documents"] == []  # a superseded cv alone would not count
+
+
+def test_chat_source_is_tagged_on_management_payslip_downloads_and_views(client, state):
+    assert client.get("/api/staff/5/payslips/2026-10.pdf?source=chat", headers=auth("manager")).status_code == 200
+    assert client.get("/api/staff/5/payslips/2026-10.pdf?inline=1&source=chat", headers=auth("manager")).status_code == 200
+    assert client.get("/api/staff/5/payslips/2026-10.pdf", headers=auth("manager")).status_code == 200
+    assert [a["metadata"] for a in state.audit] == [
+        {"month": "2026-10", "source": "chat"}, {"month": "2026-10", "mode": "view", "source": "chat"}, {"month": "2026-10"}]
+
+
+def test_invalid_chat_source_is_400_and_audits_nothing(client, state):
+    for value in ("web", "", "CHAT"):
+        response = client.get("/api/staff/5/payslips/2026-10.pdf?source=" + value, headers=auth("manager"))
+        assert response.status_code == 400 and response.get_json()["error"]["fields"]["source"]
+    assert state.audit == []
+
+
+@pytest.mark.parametrize("role", ["staff", "supervisor"])
+def test_source_tag_does_not_open_management_payslips_and_own_views_stay_unaudited(client, state, role):
+    assert client.get("/api/staff/5/payslips/2026-10.pdf?source=chat", headers=auth(role)).status_code == 403
+    assert client.get("/api/me/payslips/2026-10.pdf?source=chat", headers=auth("staff")).status_code == 200
+    assert state.audit == []
+
+
+def test_audit_schema_allows_only_the_chat_source():
+    assert events.build_audit_metadata(events.STAFF_PAYSLIP_VIEWED, month="2026-10", source="chat") == {"month": "2026-10", "source": "chat"}
+    assert events.build_audit_metadata(events.STAFF_PAYSLIP_VIEWED, month="2026-10", source=None) == {"month": "2026-10"}
+    with pytest.raises(ValueError):
+        events.build_audit_metadata(events.STAFF_PAYSLIP_VIEWED, month="2026-10", source="other")
+    with pytest.raises(ValueError):
+        events.build_audit_metadata(events.STAFF_DOCUMENT_URL_ISSUED, document_id=DOC_OWN, doc_type="cv", expires_in=60, source="chat")
