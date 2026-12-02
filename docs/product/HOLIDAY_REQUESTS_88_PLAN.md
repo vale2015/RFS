@@ -32,6 +32,8 @@ Tracker: [#88](IMPROVEMENT_TRACKER.md). Proposed 2 December 2026 at the PM's req
 
 ## Design
 
+- **Allowance.** 25 days per calendar year per employee, counted in half-day steps over working days. Enforced on the server when a request is created and again when it is approved.
+- **Shift flag.** Assigned shifts that overlap an approved holiday are returned with `holiday_approved: true` by the shift routes and shown as **Holidays approved**. Shift rows are not changed.
 - **Table `holiday_requests`.** Server-only, with RLS on and no client grants, like `staff_shifts`. Columns:
   - `id`, `user_id`, `start_date`, `end_date`, `start_half_day`, `end_half_day`, `days`, `note` (bounded);
   - `status`: `pending`, `approved`, `rejected` or `cancelled`;
@@ -63,7 +65,7 @@ Tracker: [#88](IMPROVEMENT_TRACKER.md). Proposed 2 December 2026 at the PM's req
 | Package | Owner and reviewer | Scope |
 |---|---|---|
 | P1 | Database engineer, database reviewer | `holiday_requests` migration, checks, verify script, replay |
-| P2 | Backend engineer, backend reviewer | Permissions, API, overlap and day counting, notifications to Management and to the requester, audit, own-data tests |
+| P2 | Backend engineer, backend reviewer | Permissions, API, overlap and half-day counting, 25-day allowance, Holidays approved shift flag, notifications to Management and to the requester, audit, own-data tests |
 | P3 | Frontend engineer, frontend reviewer | Holiday Requests page and form, Management To decide tab, reject reason dialog, bell links |
 | P4 | Chatbot engineer, chatbot reviewer | Holiday intents for every role (after #85), form-in-chat, status answers, Management pending list |
 | P5 | Coordinator plus reviewer | Merge (the migration goes live on merge), live checks with the three demo logins, backlog handoff |
@@ -74,14 +76,18 @@ Tracker: [#88](IMPROVEMENT_TRACKER.md). Proposed 2 December 2026 at the PM's req
 2. Every Management user receives an in-app notification for each new request.
 3. Management can approve a request, or reject it only with a non-empty reason. Each request is decided once and the decision is audited.
 4. The requester is notified of the decision and sees the reason for a rejection.
-5. Overlapping, reversed or past date ranges are refused with a clear message.
+5. Overlapping, reversed or past date ranges, and requests over the 25-day yearly allowance, are refused with a clear message. Half days count as 0.5.
+5a. Assigned shifts on approved holiday days show **Holidays approved** on Staff Shifts and in the employee's own shifts.
 6. Staff and Supervisors cannot see or decide other people's requests. Tests prove this for the API and the chatbot.
 7. Backend, frontend and chatbot suites, lint and build pass; the migration replays cleanly; live checks pass with the three demo logins; then PM acceptance.
 
-## Decisions needed from the PM before starting
+## PM decisions (2 December 2026)
 
-1. **Allowance:** should requests be checked against a yearly holiday allowance (for example 28 days in the UK, pro rata), or recorded without a limit for now?
-2. **Supervisors:** do they request like Staff only, or also approve their team's requests?
-3. **Shifts:** should an approved holiday remove or flag the person's assigned shifts on those days, or stay separate for now?
-4. **Email:** are in-app notifications enough, or should Management also get an email?
-5. **Half days:** should they be supported?
+1. **Allowance: 25 days a year.** The form shows days used, pending and remaining, and the server refuses a request that would go over 25 days.
+   - Pending and approved requests count; rejected and cancelled ones do not.
+   - Coordinator assumptions, for the PM to correct: calendar year (January to December), no pro rata for part-year starters, no carry-over, and bank holidays are not deducted.
+2. **Supervisors only request, like Staff.** Only Management approves or rejects.
+3. **Shifts are flagged, not removed.** Assigned shifts on approved holiday days show **Holidays approved** on Staff Shifts and in the employee's shifts, and are left in place for Management to reassign.
+   - Payslips keep using shift hours as they are. Holiday pay is not in scope.
+4. **Email notifications** go to the backlog as **#89**. #88 uses in-app notifications only.
+5. **Half days are allowed.** The first or last day of a request can be a half day, counted as 0.5 against the allowance.
