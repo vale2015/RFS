@@ -1,5 +1,10 @@
 # RFS current handover
 
+## 2026-12-02 checkpoint: #85 Done
+
+- #85 chatbot self-service is Done (PM accepted). Main af17451, no migration; reviews: backend, chatbot (two rework cycles), security (two Lows accepted as #90 and #91), frontend (one rework cycle). The chatbot now opens for every role; Staff and Supervisor get only their own payslips, shifts, missing documents and a Personal Documents link.
+- Open (READY): #88 holiday requests (one coordinator rule awaits PM confirmation: a request may use days earned by the holiday's last day); #90 and #91 chatbot follow-ups; #89 email notifications (needs a provider choice).
+
 ## 2026-12-02 checkpoint: #84, #86 and #87 Done; #85, #88 and #89 planned
 
 - #84 Done (PM accepted). #86 Done (weather and events removed; main 59bbe45). #87 Done (View for documents and payslips plus #84 page styling; main c56d535, no migration; live checks passed with the three demo logins).
