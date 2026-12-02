@@ -54,9 +54,7 @@ def test_report_responses_expose_timing_without_caching(monkeypatch, suffix, con
 
 
 @pytest.mark.parametrize("suffix", ["", "/csv", "/pdf"])
-def test_report_routes_never_fetch_optional_providers(monkeypatch, suffix, weather_environment):
-    for name, value in weather_environment.items():
-        monkeypatch.setenv(name, value)
+def test_report_routes_never_fetch_optional_providers(monkeypatch, suffix):
     monkeypatch.setattr(
         "app.middleware.auth_middleware.decode_user_token",
         lambda token: {"user": {"id": 1, "role": "manager"}},
@@ -85,5 +83,12 @@ def test_report_routes_never_fetch_optional_providers(monkeypatch, suffix, weath
 
     assert response.status_code == 200
     if not suffix:
-        warnings = {warning["code"] for warning in response.get_json()["warnings"]}
-        assert {"WEATHER_UNAVAILABLE", "EVENTS_UNAVAILABLE"} <= warnings
+        assert "weather" not in response.get_data(as_text=True).lower()
+
+
+@pytest.mark.parametrize("path", ["/api/weather/", "/api/weather/forecast", "/api/events/", "/api/events/?start_date=2026-12-01&end_date=2026-12-02"])
+def test_removed_weather_and_events_routes_return_404(monkeypatch, path):
+    monkeypatch.setattr("app.middleware.auth_middleware.decode_user_token",lambda token:{"user":{"id":1,"role":"manager"}})
+    client=create_app().test_client()
+    assert client.get(path,headers={"Authorization":"Bearer valid"}).status_code==404
+    assert client.get(path).status_code==404
