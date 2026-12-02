@@ -16,9 +16,11 @@ beforeEach(() => {
   vi.stubGlobal("cancelAnimationFrame", (id) => clearTimeout(id));
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
     ok: true,
-    json: async () => ({ conversation_enabled: true, model_enabled: false, weather: { text: "London: 11°C and cloudy." } }),
+    json: async () => ({ conversation_enabled: true, model_enabled: false }),
   }));
 });
+
+const chatReady = () => waitFor(() => expect(screen.getByRole("textbox", { name: "Your message" })).toBeEnabled());
 
 afterEach(() => {
   cleanup();
@@ -26,12 +28,12 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-test("manager sees branded chat, weather on open, and suggested requests only prefill", async () => {
+test("manager sees branded chat on open, and suggested requests only prefill", async () => {
   const user = userEvent.setup();
   render(<ManagerChat />);
   const launcher = screen.getByRole("button", { name: "Open RFS assistant" });
   await user.click(launcher);
-  expect(await screen.findByText("London: 11°C and cloudy.")).toBeInTheDocument();
+  await chatReady();
   expect(screen.getByText(/Hi there! I’m your RFS Assistant/)).toBeInTheDocument();
   expect(screen.getByRole("textbox", { name: "Your message" })).toBeEnabled();
   await user.click(screen.getByRole("button", { name: "Generate a report" }));
@@ -43,17 +45,17 @@ test("manager sees branded chat, weather on open, and suggested requests only pr
   expect(launcher).toHaveFocus();
   await user.click(launcher);
   await screen.findByRole("dialog");
-  expect(screen.getAllByText("London: 11°C and cloudy.")).toHaveLength(1);
+  expect(screen.getAllByText(/Hi there! I’m your RFS Assistant/)).toHaveLength(1);
   expect(fetch).toHaveBeenCalledTimes(2);
 });
 
 test("typed staff request starts private conversation and other controls remain available", async () => {
   const user = userEvent.setup();
-  fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ conversation_enabled: true, weather: { text: "Weather ready." } }) });
+  fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ conversation_enabled: true }) });
   fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ text: "I can manage staff here.", workspace: "staff" }) });
   render(<ManagerChat />);
   await user.click(screen.getByRole("button", { name: "Open RFS assistant" }));
-  await screen.findByText("Weather ready.");
+  await chatReady();
   await user.type(screen.getByRole("textbox", { name: "Your message" }), "manage staff");
   await user.click(screen.getByRole("button", { name: "Send" }));
   expect(await screen.findByRole("region", { name: "Private staff conversation" })).toBeInTheDocument();
@@ -64,12 +66,12 @@ test("typed staff request starts private conversation and other controls remain 
 
 test("an undated report opens an in-chat calendar and choosing a date generates that report", async () => {
   const user = userEvent.setup();
-  fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ conversation_enabled: true, weather: { text: "Weather ready." } }) });
+  fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ conversation_enabled: true }) });
   fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ text: "Choose a date in the calendar below.", date_picker: { intent: "report", days: 7, format: null } }) });
   fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ text: "Report generated for selected day", report_ref: { selected_date: "2026-11-01", days_ahead: 7 } }) });
   render(<ManagerChat />);
   await user.click(screen.getByRole("button", { name: "Open RFS assistant" }));
-  await screen.findByText("Weather ready.");
+  await chatReady();
   await user.type(screen.getByRole("textbox", { name: "Your message" }), "generate me a report");
   await user.click(screen.getByRole("button", { name: "Send" }));
   const calendar = await screen.findByRole("group", { name: "Choose a report date" });
@@ -89,11 +91,11 @@ test("an undated report opens an in-chat calendar and choosing a date generates 
 test("calendar controls remain present at a 320px viewport", async () => {
   vi.stubGlobal("innerWidth", 320);
   const user = userEvent.setup();
-  fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ conversation_enabled: true, weather: { text: "Weather ready." } }) });
+  fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ conversation_enabled: true }) });
   fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ text: "Choose a date.", date_picker: { intent: "report", days: 7, format: null } }) });
   render(<ManagerChat />);
   await user.click(screen.getByRole("button", { name: "Open RFS assistant" }));
-  await screen.findByText("Weather ready.");
+  await chatReady();
   await user.type(screen.getByRole("textbox", { name: "Your message" }), "generate a report");
   await user.click(screen.getByRole("button", { name: "Send" }));
   const calendar = await screen.findByRole("group", { name: "Choose a report date" });
@@ -103,12 +105,12 @@ test("calendar controls remain present at a 320px viewport", async () => {
 
 test("calendar selection preserves an explicitly requested 10-day report horizon", async () => {
   const user = userEvent.setup();
-  fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ conversation_enabled: true, weather: { text: "Weather ready." } }) });
+  fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ conversation_enabled: true }) });
   fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ text: "Choose a date.", date_picker: { intent: "report", days: 10, format: null } }) });
   fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ text: "Ten-day report ready", report_ref: { selected_date: "2026-11-01", days_ahead: 10 } }) });
   render(<ManagerChat />);
   await user.click(screen.getByRole("button", { name: "Open RFS assistant" }));
-  await screen.findByText("Weather ready.");
+  await chatReady();
   await user.type(screen.getByRole("textbox", { name: "Your message" }), "generate a 10-day report");
   await user.click(screen.getByRole("button", { name: "Send" }));
   await screen.findByRole("group", { name: "Choose a report date" });
@@ -121,12 +123,12 @@ test("calendar selection preserves an explicitly requested 10-day report horizon
 
 test("a typed date after the report prompt uses the report route without AI", async () => {
   const user = userEvent.setup();
-  fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ conversation_enabled: true, weather: { text: "Weather ready." } }) });
+  fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ conversation_enabled: true }) });
   fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ text: "Choose a date in the calendar below.", date_picker: { intent: "report", days: 10, format: null } }) });
   fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ text: "Report for 2026-06-15", report_ref: { selected_date: "2026-06-15", days_ahead: 10 } }) });
   render(<ManagerChat />);
   await user.click(screen.getByRole("button", { name: "Open RFS assistant" }));
-  await screen.findByText("Weather ready.");
+  await chatReady();
   const composer = screen.getByRole("textbox", { name: "Your message" });
   await user.type(composer, "generate a 10-day report");
   await user.click(screen.getByRole("button", { name: "Send" }));
@@ -139,11 +141,11 @@ test("a typed date after the report prompt uses the report route without AI", as
 
 test("New chat dismisses a pending report calendar without generating anything", async () => {
   const user = userEvent.setup();
-  fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ conversation_enabled: true, weather: { text: "Weather ready." } }) });
+  fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ conversation_enabled: true }) });
   fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ text: "Choose a date.", date_picker: { intent: "report", days: 7, format: null } }) });
   render(<ManagerChat />);
   await user.click(screen.getByRole("button", { name: "Open RFS assistant" }));
-  await screen.findByText("Weather ready.");
+  await chatReady();
   await user.type(screen.getByRole("textbox", { name: "Your message" }), "generate a report");
   await user.click(screen.getByRole("button", { name: "Send" }));
   await screen.findByRole("group", { name: "Choose a report date" });
@@ -154,14 +156,14 @@ test("New chat dismisses a pending report calendar without generating anything",
 
 test("typed fresh-chat command clears transcript, staff workspace and report follow-up context", async () => {
   const user = userEvent.setup();
-  fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ conversation_enabled: true, weather: { text: "Weather ready." } }) });
+  fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ conversation_enabled: true }) });
   fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ text: "Generated report #8", report_ref: { selected_date: "2026-11-29", days_ahead: 7, id: 8 } }) });
   fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ text: "Staff accounts ready.", workspace: "staff" }) });
   fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ reset: true }) });
   fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ text: "Which report date?" }) });
   render(<ManagerChat />);
   await user.click(screen.getByRole("button", { name: "Open RFS assistant" }));
-  await screen.findByText("Weather ready.");
+  await chatReady();
   const composer = screen.getByRole("textbox", { name: "Your message" });
   await user.type(composer, "report for 2026-11-29");
   await user.click(screen.getByRole("button", { name: "Send" }));
@@ -173,7 +175,6 @@ test("typed fresh-chat command clears transcript, staff workspace and report fol
   await user.click(screen.getByRole("button", { name: "Send" }));
   await waitFor(() => expect(screen.queryByText("Secure staff workspace")).not.toBeInTheDocument());
   expect(screen.queryByText("Generated report #8")).not.toBeInTheDocument();
-  expect(screen.queryByText("Weather ready.")).not.toBeInTheDocument();
   expect(screen.queryByText("start a brand new chat")).not.toBeInTheDocument();
   expect(composer).toHaveValue("");
   await waitFor(() => expect(composer).toHaveFocus());
@@ -185,11 +186,11 @@ test("typed fresh-chat command clears transcript, staff workspace and report fol
 
 test("New chat button resets locally and returns keyboard focus to the composer", async () => {
   const user = userEvent.setup();
-  fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ conversation_enabled: true, weather: { text: "Weather ready." } }) });
+  fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ conversation_enabled: true }) });
   fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ text: "I can account controls here.", workspace: "staff" }) });
   render(<ManagerChat />);
   await user.click(screen.getByRole("button", { name: "Open RFS assistant" }));
-  await screen.findByText("Weather ready.");
+  await chatReady();
   const composer = screen.getByRole("textbox", { name: "Your message" });
   await user.type(composer, "account controls");
   await user.click(screen.getByRole("button", { name: "Send" }));
@@ -213,7 +214,7 @@ test("new chat cancels the protected draft and staff details never enter the gen
   let draft = { id: "private-draft", kind: "register", state: "draft", revision: 1, draft: {} };
   fetch.mockImplementation(async (url, options = {}) => {
     let body;
-    if (url === "/api/chatbot") body = { conversation_enabled: true, weather: { text: "Weather ready." } };
+    if (url === "/api/chatbot") body = { conversation_enabled: true };
     else if (url.endsWith("/roles")) body = { roles: [{ id: 3, role_name: "Server" }] };
     else if (url.endsWith("/current")) body = { action: null };
     else if (options.method === "PATCH") { draft = { ...draft, draft: JSON.parse(options.body), revision: 2 }; body = { action: draft }; }
@@ -222,7 +223,7 @@ test("new chat cancels the protected draft and staff details never enter the gen
   });
   render(<ManagerChat />);
   await user.click(screen.getByRole("button", { name: "Open RFS assistant" }));
-  await screen.findByText("Weather ready.");
+  await chatReady();
   await user.type(screen.getByRole("textbox", { name: "Your message" }), "register staff");
   await user.click(screen.getByRole("button", { name: "Send" }));
   await user.type(await screen.findByRole("textbox", { name: "Email" }), "private@example.test");
@@ -242,7 +243,7 @@ test.each(["Cancel staff change", "Finish"])("%s returns focus to the general co
   sessionStorage.clear();
   if (exitButton === "Finish") sessionStorage.setItem("rfs-staff-action:7", JSON.stringify({ id: "completed-receipt", revision: 6 }));
   fetch.mockImplementation(async (url) => {
-    const body = url === "/api/chatbot" ? { conversation_enabled: true, weather: { text: "Weather ready." } }
+    const body = url === "/api/chatbot" ? { conversation_enabled: true }
       : url.endsWith("/roles") ? { roles: [] }
         : url.endsWith("/current") ? { action: null }
           : { action: { id: "completed-receipt", kind: "register", state: "completed", result: { id: 42, full_name: "Example Account", email: "example@example.test" } } };
@@ -250,7 +251,7 @@ test.each(["Cancel staff change", "Finish"])("%s returns focus to the general co
   });
   render(<ManagerChat />);
   await user.click(screen.getByRole("button", { name: "Open RFS assistant" }));
-  await screen.findByText("Weather ready.");
+  await chatReady();
   fireEvent.change(screen.getByRole("textbox", { name: "Your message" }), { target: { value: "manage staff" } });
   await user.click(screen.getByRole("button", { name: "Send" }));
   const button = await screen.findByRole("button", { name: exitButton, exact: true });
@@ -276,17 +277,17 @@ test.each([
   "please, register Alex Example alex@example.test",
   "I’d like to register Alex Example alex@example.test",
   "I'd like to deactivate Alex Example alex@example.test",
-  "Show weather and register Alex Example alex@example.test password=hidden-value",
-  "Show weather and register Alex Example alex@example.test",
+  "Register Alex Example alex@example.test password=hidden-value",
+  "Register Alex Example alex@example.test",
   "Update report then deactivate Alex Example alex@example.test",
   "register for a concert and deactivate Alex Example alex@example.test",
-  "Show weather; edit Alex Example alex@example.test token=hidden-value",
+  "Edit Alex Example alex@example.test token=hidden-value",
   "I would like Alex Example alex@example.test to be registered",
 ])("account request remains private before generic history/API: %s", async (message) => {
   const user = userEvent.setup();
   sessionStorage.clear();
   fetch.mockImplementation(async (url) => {
-    const body = url === "/api/chatbot" ? { conversation_enabled: true, weather: { text: "Weather ready." } }
+    const body = url === "/api/chatbot" ? { conversation_enabled: true }
       : url.endsWith("/roles") ? { roles: [{ id: 3, role_name: "Server" }] }
         : url.endsWith("/current") ? { action: null }
           : url.includes("chat-lookup") ? { matches: [] }
@@ -295,7 +296,7 @@ test.each([
   });
   render(<ManagerChat />);
   await user.click(screen.getByRole("button", { name: "Open RFS assistant" }));
-  await screen.findByText("Weather ready.");
+  await chatReady();
   fireEvent.change(screen.getByRole("textbox", { name: "Your message" }), { target: { value: message } });
   await user.click(screen.getByRole("button", { name: "Send" }));
   await screen.findByRole("region", { name: "Private staff conversation" });
@@ -317,7 +318,7 @@ test.each([
 
 test("Manage staff shortcut opens private choices without general transcript or API writes", async () => {
   const user = userEvent.setup();
-  fetch.mockImplementation(async (url) => ({ ok: true, json: async () => url.endsWith("/roles") ? { roles: [] } : url.endsWith("/current") ? { action: null } : { conversation_enabled: true, weather: { text: "Weather ready." } } }));
+  fetch.mockImplementation(async (url) => ({ ok: true, json: async () => url.endsWith("/roles") ? { roles: [] } : url.endsWith("/current") ? { action: null } : { conversation_enabled: true } }));
   render(<ManagerChat />);
   await user.click(screen.getByRole("button", { name: "Open RFS assistant" }));
   await user.click(await screen.findByRole("button", { name: "Manage staff" }));
@@ -340,10 +341,10 @@ test("Manage staff shortcut restores existing review without creating or cancell
 
 test("after staff management is opened the guard also applies to free chat text, and a fresh chat relaxes it", async () => {
   const user = userEvent.setup();
-  fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ conversation_enabled: true, weather: { text: "Weather ready." } }) });
+  fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ conversation_enabled: true }) });
   render(<ManagerChat />);
   await user.click(screen.getByRole("button", { name: "Open RFS assistant" }));
-  await screen.findByText("Weather ready.");
+  await chatReady();
   await user.type(screen.getByRole("textbox", { name: "Your message" }), "manage staff");
   await user.click(screen.getByRole("button", { name: "Send" }));
   await user.click(await screen.findByRole("button", { name: "Other staff controls" }));

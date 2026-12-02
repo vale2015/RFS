@@ -3,8 +3,7 @@ import test from "node:test";
 import { classifyChatbotMessage, chatbotReadTarget, summarizeChatbotResult, validChatbotContext } from "./chatbot-read.mjs";
 
 test("typed requests route to allowlisted restaurant operations", () => {
-  assert.equal(classifyChatbotMessage("How is the weather?").intent, "weather");
-  assert.deepEqual(classifyChatbotMessage("events from 2026-11-01 to 2026-11-07"), { intent: "events", dates: ["2026-11-01", "2026-11-07"] });
+  for (const text of ["How is the weather?", "events from 2026-11-01 to 2026-11-07", "any concerts or sports nearby"]) assert.equal(classifyChatbotMessage(text).intent, "unknown");
   assert.equal(classifyChatbotMessage("show past reports").intent, "report_history");
   assert.deepEqual(classifyChatbotMessage("view report 23"), { intent: "report_detail", reportId: 23 });
   assert.deepEqual(classifyChatbotMessage("download report 23 csv"), { intent: "report_download", reportId: 23, format: "csv" });
@@ -30,9 +29,8 @@ test("fresh-chat commands are bounded and never absorb ordinary restaurant reque
 });
 
 test("invalid dates and excessive input are rejected", () => {
-  assert.match(classifyChatbotMessage("events 2026-02-30 2026-03-01").error, /valid date/);
+  assert.match(classifyChatbotMessage("report 2026-02-30").error, /valid date/);
   assert.match(classifyChatbotMessage("a".repeat(501)).error, /500/);
-  assert.match(chatbotReadTarget({ intent: "events", dates: ["2026-11-01", "2026-12-10"] }).error, /31 days/);
 });
 
 test("follow-up report requests use only validated client context", () => {
@@ -43,7 +41,7 @@ test("follow-up report requests use only validated client context", () => {
 });
 
 test("backend targets are fixed to known protected routes", () => {
-  assert.deepEqual(chatbotReadTarget({ intent: "weather" }), { path: "/weather/", method: "GET" });
+  for (const intent of ["weather", "events"]) assert.equal(chatbotReadTarget({ intent }).path, undefined);
   assert.deepEqual(chatbotReadTarget({ intent: "bookings_today" }), { path: "/booking/today-summary", method: "GET" });
   assert.deepEqual(chatbotReadTarget({ intent: "reservation_forecast" }), { path: "/demand/forecast?days=7", method: "GET" });
   assert.deepEqual(chatbotReadTarget({ intent: "staffing_forecast" }), { path: "/staff-cost/", method: "GET" });
@@ -51,15 +49,9 @@ test("backend targets are fixed to known protected routes", () => {
   assert.deepEqual(classifyChatbotMessage("find staff Alex Example"), { intent: "staff", search: "Alex Example" });
   assert.deepEqual(chatbotReadTarget({ intent: "report_download", reportId: 4, format: "pdf" }), { download: "saved", reportId: 4, format: "pdf" });
   assert.deepEqual(chatbotReadTarget({ intent: "report", days: 7 }), { resolve: "choose_report_date", intent: "report", days: 7, format: undefined });
-  assert.match(chatbotReadTarget({ intent: "events", dates: [] }, new Date("2026-10-25T12:00:00Z")).path, /start_date=2026-10-25&end_date=2026-10-31/);
 });
 
-test("answers use source values and label unavailable events", () => {
-  const weather = summarizeChatbotResult({ intent: "weather" }, { success: true, data: { location: { city: "London" }, current: { temperature: 11, condition: "Cloudy" }, stale: true } });
-  assert.match(weather.text, /11°C/);
-  assert.match(weather.text, /out of date/);
-  const events = summarizeChatbotResult({ intent: "events" }, { success: true, data: { days: [{ date: "2026-11-01", supported: false, events: [] }] } });
-  assert.match(events.text, /unavailable/);
+test("answers use source values", () => {
   const saved = summarizeChatbotResult({ intent: "report_save", date: "2026-11-29" }, { report: { id: 9 } });
   assert.match(saved.text, /2026-11-29/);
   const bookings = summarizeChatbotResult({ intent: "bookings_today" }, { date: "2026-10-30", booking_count: 1, booked_covers: 3, bookings: [{ booking_time: "18:00:00", party_size: 3, booking_type: "advance" }] });

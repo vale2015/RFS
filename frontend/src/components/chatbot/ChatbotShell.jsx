@@ -7,8 +7,6 @@ import { hasPermission, PERMISSIONS, ROLES } from "@/lib/permissions";
 
 const PANEL_ID = "rfs-assistant-panel";
 const DESTINATIONS = [
-  { label: "Weather", detail: "See today's conditions", href: "/dashboard", permission: PERMISSIONS.VIEW_FORECASTS },
-  { label: "Local events", detail: "Explore nearby demand drivers", href: "/dashboard/local-events", permission: PERMISSIONS.VIEW_FORECASTS },
   { label: "Reports", detail: "Build a management report", href: "/dashboard/reports", permission: PERMISSIONS.VIEW_REPORTS },
   { label: "Staff", detail: "Manage your team", href: "/dashboard/staff", permission: PERMISSIONS.MANAGE_STAFF_ACCOUNTS },
 ];

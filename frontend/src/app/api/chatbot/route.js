@@ -36,17 +36,7 @@ async function backendRequest(token, target) {
 export async function GET() {
   const access = await managerAccess();
   if (access.status !== 200) return reply({ error: access.error }, access.status);
-  try {
-    const weather = await backendRequest(access.token, { path: "/weather/", method: "GET" });
-    return reply({
-      conversation_enabled: true,
-      model_enabled: cloudflareModelAvailable(),
-      weather: weather.body ? summarizeChatbotResult({ intent: "weather" }, weather.body) : null,
-      weather_error: weather.error || (weather.body ? null : "Weather is unavailable right now."),
-    }, 200);
-  } catch {
-    return reply({ conversation_enabled: true, model_enabled: cloudflareModelAvailable(), weather: null, weather_error: "Weather is unavailable right now." }, 200);
-  }
+  return reply({ conversation_enabled: true, model_enabled: cloudflareModelAvailable() }, 200);
 }
 
 export async function POST(request) {
@@ -83,7 +73,7 @@ export async function POST(request) {
       try { budget = await backendRequest(access.token, { path: "/staff/chat-model-budget", method: "POST", body: {} }); }
       catch { return reply({ text: "AI interpretation is unavailable. Try a direct restaurant request.", category: "budget_unavailable" }, 200); }
       if (!budget.body?.allowed) {
-        const response = reply({ text: "AI interpretation is temporarily limited. Try a direct request for weather, reports, bookings or staffing.", category: budget.status === 429 ? "budget_exhausted" : "budget_unavailable" }, 200);
+        const response = reply({ text: "AI interpretation is temporarily limited. Try a direct request for reports, bookings or staffing.", category: budget.status === 429 ? "budget_exhausted" : "budget_unavailable" }, 200);
         if (budget.retryAfter && /^\d{1,6}$/.test(budget.retryAfter)) response.headers.set("Retry-After", budget.retryAfter);
         return response;
       }
@@ -92,7 +82,7 @@ export async function POST(request) {
         const diagnostics = modelFailureDiagnostics(error);
         const category = diagnostics.category;
         console.warn("chatbot_model_failure", diagnostics);
-        return reply({ text: "AI interpretation is temporarily unavailable. Try asking directly for weather, events, reports, or staff management.", category }, 200);
+        return reply({ text: "AI interpretation is temporarily unavailable. Try asking directly for reports or staff management.", category }, 200);
       }
     }
   }

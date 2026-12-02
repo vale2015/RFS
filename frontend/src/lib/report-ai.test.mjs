@@ -33,9 +33,9 @@ test("sends only allowlisted aggregate facts, not report personal data", () => {
   const facts = buildReportFacts(report);
   const text = JSON.stringify(facts);
   assert.match(text, /245 covers/);
-  assert.match(text, /Weather context/);
+  assert.doesNotMatch(text, /Weather|Local-event/i);
   assert.doesNotMatch(text, /Must never reach|private booking note/);
-  assert.equal(facts.length, 10);
+  assert.equal(facts.length, 9);
   assert.equal(facts.find((fact) => fact.id === "estimated_revenue").value, "£7,350.00");
 });
 

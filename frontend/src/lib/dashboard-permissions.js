@@ -5,7 +5,6 @@ const ROUTE_PERMISSIONS = {
   "/dashboard": PERMISSIONS.VIEW_OWN_PROFILE,
   "/dashboard/bookings": PERMISSIONS.MANAGE_BOOKINGS,
   "/dashboard/createBooking": PERMISSIONS.MANAGE_BOOKINGS,
-  "/dashboard/local-events": PERMISSIONS.VIEW_FORECASTS,
   "/dashboard/reservation-forecast": PERMISSIONS.VIEW_FORECASTS,
   "/dashboard/staff-forecast": PERMISSIONS.VIEW_FORECASTS,
   "/dashboard/forecast-accuracy": PERMISSIONS.VIEW_FORECASTS,

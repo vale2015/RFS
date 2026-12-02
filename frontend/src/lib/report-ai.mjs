@@ -70,8 +70,6 @@ export function buildReportFacts(report) {
   add("labour_ratio", "Estimated labour-to-revenue ratio", labourRatio === null ? null : `${labourRatio}%`);
 
   for (const [key, label] of [
-    ["weather", "Weather context"],
-    ["events", "Local-event context"],
     ["business_settings", "Financial settings"],
   ]) {
     if (sources[key]?.available === false) {

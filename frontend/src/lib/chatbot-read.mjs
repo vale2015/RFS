@@ -54,12 +54,6 @@ export function classifyChatbotMessage(message, context = null) {
     return { intent: "reservation_forecast" };
   }
 
-  if (/\b(weather|temperature|rain|sunny|conditions)\b/.test(lower)) return { intent: "weather" };
-  if (/\b(event|events|concert|concerts|sports)\b/.test(lower)) {
-    if (dates.length === 1) return { error: "For events, provide a start and end date in YYYY-MM-DD format." };
-    if (dates.length > 2) return { error: "Use only a start and end date for events." };
-    return { intent: "events", dates };
-  }
   if (/\b(report|reports)\b/.test(lower)) {
     const reportId = lower.match(/\b(?:report\s*(?:#|id)?\s*)(\d{1,9})\b/);
     if (/\b(download|export)\b/.test(lower)) {
@@ -78,25 +72,12 @@ export function classifyChatbotMessage(message, context = null) {
   return { intent: "unknown" };
 }
 
-function calendarMonth(now) {
-  const first = now.toISOString().slice(0, 10);
-  const last = new Date(now.getTime() + 6 * 86400000).toISOString().slice(0, 10);
-  return [first, last];
-}
-
-export function chatbotReadTarget(intent, now = new Date()) {
+export function chatbotReadTarget(intent) {
   switch (intent.intent) {
     case "new_chat": return { reset: true };
     case "bookings_today": return { path: "/booking/today-summary", method: "GET" };
     case "reservation_forecast": return { path: "/demand/forecast?days=7", method: "GET" };
     case "staffing_forecast": return { path: "/staff-cost/", method: "GET" };
-    case "weather": return { path: "/weather/", method: "GET" };
-    case "events": {
-      const [start, end] = intent.dates?.length ? intent.dates : calendarMonth(now);
-      const span = (Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86400000;
-      if (span < 0 || span > 31) return { error: "Choose an event range of up to 31 days." };
-      return { path: `/events/?${new URLSearchParams({ start_date: start, end_date: end })}`, method: "GET" };
-    }
     case "report":
     case "report_save":
     case "report_download_fresh":
@@ -108,7 +89,7 @@ export function chatbotReadTarget(intent, now = new Date()) {
     case "report_detail": return { path: `/reports/history/${intent.reportId}`, method: "GET" };
     case "report_download": return { download: "saved", reportId: intent.reportId, format: intent.format };
     case "staff": return { workspace: "staff", search: intent.search || "" };
-    default: return { prompt: "I can check weather and local events, generate a report for a date, find past reports, or show staff accounts. What would you like?" };
+    default: return { prompt: "I can generate a report for a date, find past reports, or show staff accounts. What would you like?" };
   }
 }
 
@@ -132,23 +113,6 @@ export function summarizeChatbotResult(intent, payload) {
     }
     const days = [...totals].slice(0, 7);
     return { text: days.length ? `Recommended staff from the active saved forecast (not scheduled shifts):\n${days.map(([date, count]) => `• ${date}: ${count} staff`).join("\n")}` : "No saved staffing forecast is available yet.", source: "staffing_forecast" };
-  }
-  if (intent.intent === "weather") {
-    const weather = payload?.data;
-    if (payload?.success !== true || !weather?.current) throw new Error("Weather is unavailable right now.");
-    const city = weather.location?.city || "the restaurant";
-    const temperature = weather.current.temperature;
-    return {
-      text: `In ${city}, it is ${temperature == null ? "an unknown temperature" : `${temperature}°C`} and ${weather.current.condition || "conditions are unavailable"}.${weather.stale ? " This reading may be out of date." : ""}`,
-      source: "weather",
-      updated_at: weather.fetched_at || null,
-    };
-  }
-  if (intent.intent === "events") {
-    if (payload?.success !== true || !Array.isArray(payload?.data?.days)) throw new Error("Local events are unavailable right now.");
-    const events = payload.data.days.flatMap((day) => (day.events || []).map((event) => ({ date: day.date, name: event.name || event.title || "Unnamed event", source: event.provider || event.source || null }))).slice(0, 8);
-    const unavailable = payload.data.days.every((day) => day.supported === false);
-    return { text: unavailable ? "Local-event information is unavailable for that range." : events.length ? `I found ${events.length} event${events.length === 1 ? "" : "s"}:\n${events.map((event) => `• ${event.date}: ${event.name}${event.source ? ` (${event.source})` : ""}`).join("\n")}` : "No local events were found for that date range.", source: "events" };
   }
   if (intent.intent === "report") {
     if (!payload?.summary || !payload?.metadata) throw new Error("The report could not be generated.");
