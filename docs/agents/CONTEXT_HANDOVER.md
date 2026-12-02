@@ -1,5 +1,12 @@
 # RFS current handover
 
+## 2026-12-02 checkpoint: #84, #86 and #87 Done; #85, #88 and #89 planned
+
+- #84 Done (PM accepted). #86 Done (weather and events removed; main 59bbe45). #87 Done (View for documents and payslips plus #84 page styling; main c56d535, no migration; live checks passed with the three demo logins).
+- #87 follow-ups, non-blocking: Android may download a PDF from the viewer; iPhone may show page 1 only; an expired PDF link shows the storage error.
+- Open (READY), in the PM's suggested order: #85 chatbot self-service (plan in docs/chatbot); #88 holiday requests (25 days a year earned monthly, calendar year, no carry-over, half days, Management approves or rejects with a reason, shifts flagged "Holidays approved"; one coordinator rule awaits PM confirmation); #89 email notifications (depends on #88; needs a provider choice).
+- Only #57 is in Verify release. Pushing to main may be blocked by the auto-mode safety check, so ask the PM for "merge #N" before releasing.
+
 ## 2026-12-02 checkpoint: #86 released (Verify release); #85 planned
 
 - #86 removed weather and events across the whole app (PM decision 2026-12-02). STANDARD tier. P1 backend review passed (917 passed, 8 skipped); P2 frontend and chatbot review passed (153 component, 61 unit and 61 route tests, lint, build).
