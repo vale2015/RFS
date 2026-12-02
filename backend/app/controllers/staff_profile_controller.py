@@ -4,6 +4,7 @@ import uuid
 from flask import g, request
 
 from app.controllers.staff_controller import _json_body, _respond
+from app.controllers.staff_payroll_controller import parse_view_mode
 from app.services.staff_audit_events import DOCUMENT_TYPES
 from app.services.staff_document_service import issue_document_url, list_documents, store_document
 from app.services.staff_profile_service import SENSITIVE_VIEW_FIELDS, complete_staff_profile, view_sensitive_fields
@@ -40,7 +41,7 @@ def documents_controller(user_id):
 
 
 def document_url_controller(user_id, document_id):
-    return _respond(lambda: issue_document_url(user_id, document_id, g.current_user["id"]))
+    return _respond(lambda: issue_document_url(user_id, document_id, g.current_user["id"], inline=parse_view_mode()))
 
 
 def upload_controller(user_id):

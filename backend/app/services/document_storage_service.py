@@ -113,11 +113,11 @@ class DocumentStorageClient:
                       headers={**self._headers(content_type), "x-upsert": "false",
                                "Cache-Control": "no-store"})
 
-    def create_signed_url(self, storage_key, download_name="document"):
-        """Return a 60-second, attachment-only download URL.
+    def create_signed_url(self, storage_key, download_name="document", inline=False):
+        """Return a 60-second URL: attachment-only by default, inline (#87) when asked.
 
         The caller must audit the issue and return the URL only to the
-        requesting Management user; it must never be logged or stored.
+        requesting user; it must never be logged or stored.
         """
         key = _checked_key(storage_key)
         name = download_name if isinstance(download_name, str) and _DOWNLOAD_NAME.fullmatch(download_name) else "document"
@@ -132,8 +132,11 @@ class DocumentStorageClient:
         if not isinstance(signed, str) or not signed.startswith(prefix) \
                 or not _SIGNED_TOKEN.fullmatch(signed[len(prefix):]):
             raise DocumentStorageError()
+        url = f"{self._base}/storage/v1{signed}"
+        if not inline:  # the download parameter is what forces an attachment
+            url += f"&download={quote(name, safe='')}"
         return {
-            "url": f"{self._base}/storage/v1{signed}&download={quote(name, safe='')}",
+            "url": url,
             "expires_in": SIGNED_URL_TTL_SECONDS,
         }
 

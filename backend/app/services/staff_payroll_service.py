@@ -119,7 +119,7 @@ def list_staff_payslips(user_id, actor_id):
     return _list_months(VIEW_STAFF_PAYSLIPS, user_id, actor_id)
 
 
-def _payslip_data(permission, user_id, actor_id, month, audit):
+def _payslip_data(permission, user_id, actor_id, month, audit, inline=False):
     month, first, following = parse_month(month)
     with SessionLocal() as db:
         try:
@@ -134,7 +134,8 @@ def _payslip_data(permission, user_id, actor_id, month, audit):
             if not pay:
                 raise PayNotRecorded("A pay rate has not been recorded for this person.")
             if audit:
-                _audit_event(db, actor_id, user_id, events.STAFF_PAYSLIP_VIEWED, month=month)
+                _audit_event(db, actor_id, user_id, events.STAFF_PAYSLIP_VIEWED, month=month,
+                             mode="view" if inline else None)
             db.commit()
             hours = Decimal(row["hours"])
             return {"month": month, "name": person["full_name"], "job_role": person["role_name"],
@@ -149,9 +150,9 @@ def own_payslip_pdf(actor_id, month):
     return render_payslip_pdf(_payslip_data(VIEW_OWN_PAYSLIPS, actor_id, actor_id, month, False))
 
 
-def staff_payslip_pdf(user_id, actor_id, month):
-    """Management download of another person's payslip; audited (month only, no figures)."""
-    return render_payslip_pdf(_payslip_data(VIEW_STAFF_PAYSLIPS, user_id, actor_id, month, True))
+def staff_payslip_pdf(user_id, actor_id, month, inline=False):
+    """Management download (or in-browser view, #87) of another person's payslip; audited (month and mode only)."""
+    return render_payslip_pdf(_payslip_data(VIEW_STAFF_PAYSLIPS, user_id, actor_id, month, True, inline))
 
 
 def render_payslip_pdf(data):

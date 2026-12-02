@@ -48,3 +48,10 @@ test("HSTS is production-only and at least as strong as the Vercel default", () 
     "max-age=63072000; includeSubDomains; preload",
   );
 });
+
+test("#87 the in-app viewer needs no CSP change: frames, images and blob: URLs are not restricted", () => {
+  const csp = asMap(securityHeaders("production"))["Content-Security-Policy"];
+  assert.doesNotMatch(csp, /frame-src|child-src|img-src|default-src/);
+  assert.match(csp, /object-src 'none'/); // the viewer uses an iframe, never <object> or <embed>
+  assert.match(csp, /frame-ancestors 'none'/); // our own pages still cannot be framed by other sites
+});

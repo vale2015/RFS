@@ -70,3 +70,46 @@ test("selection mode collects one file per type for the registration form", asyn
   expect(onFilesChange).toHaveBeenCalledWith({ cv: expect.any(File) });
   expect(documentsApi.list).not.toHaveBeenCalled();
 });
+
+test("#87 Management View opens the document in a labelled dialog with the view-mode link, and focus returns on Escape", async () => {
+  const user = userEvent.setup();
+  render(<StaffDocumentsPanel userId={7} canManage documentsApi={documentsApi} />);
+  const trigger = await screen.findByRole("button", { name: "View Passport" });
+  await user.click(trigger);
+  expect(documentsApi.signedUrl).toHaveBeenCalledWith(7, "d1", "view");
+  const dialog = await screen.findByRole("dialog", { name: "Passport" });
+  expect(dialog.querySelector("iframe")).toHaveAttribute("src", "https://files.example/signed");
+  expect(screen.getByRole("link", { name: "Open in new tab" })).toHaveAttribute("target", "_blank");
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  await waitFor(() => expect(trigger).toHaveFocus());
+});
+
+test("#87 a refused View link is announced on the row and can be retried", async () => {
+  const user = userEvent.setup();
+  documentsApi.signedUrl = vi.fn().mockRejectedValueOnce(new Error("Document not found.")).mockResolvedValue({ url: "https://files.example/again" });
+  render(<StaffDocumentsPanel userId={7} canManage documentsApi={documentsApi} />);
+  await user.click(await screen.findByRole("button", { name: "View Passport" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Document not found.");
+  await user.click(screen.getByRole("button", { name: "View Passport" }));
+  expect(await screen.findByRole("dialog", { name: "Passport" })).toBeInTheDocument();
+  expect(screen.queryByText("Document not found.")).not.toBeInTheDocument();
+});
+
+test("#87 View is hidden where Download is hidden", async () => {
+  render(<StaffDocumentsPanel userId={7} canManage allowDownload={false} documentsApi={documentsApi} />);
+  await screen.findByText("Uploaded");
+  expect(screen.queryByRole("button", { name: "View Passport" })).not.toBeInTheDocument();
+});
+
+test("#87 Escape on the viewer closes only the viewer, not the dialog beneath", async () => {
+  const user = userEvent.setup();
+  const outer = vi.fn();
+  document.addEventListener("keydown", outer);
+  render(<StaffDocumentsPanel userId={7} canManage documentsApi={documentsApi} />);
+  await user.click(await screen.findByRole("button", { name: "View Passport" }));
+  await screen.findByRole("dialog");
+  await user.keyboard("{Escape}");
+  expect(outer).not.toHaveBeenCalled();
+  document.removeEventListener("keydown", outer);
+});

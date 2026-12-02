@@ -1,5 +1,6 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import DocumentViewer from "./DocumentViewer";
 import { ALL_DOCUMENTS, CONTRACT_DOCUMENT, DOCUMENT_ACCEPT, REQUIRED_DOCUMENTS, validateDocumentFile } from "@/lib/staff-profile.mjs";
 
 const size = (bytes) => (bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
@@ -10,7 +11,7 @@ const date = (value) => (value ? new Date(value).toLocaleDateString("en-GB") : "
  * - With `userId`: lists stored documents, uploads or replaces one file per type and downloads through a
  *   60-second signed URL. `documentsApi` supplies list, upload and signedUrl.
  * - Without `userId` (registration form): collects one chosen file per type in `files` via `onFilesChange`.
- * - `allowDownload={false}` hides Download (the chat draft holds pending files that have no download until the account exists).
+ * - `allowDownload={false}` hides View and Download (the chat draft holds pending files that have no download until the account exists).
  * It renders nothing for a user without the manage_staff_documents permission.
  */
 export default function StaffDocumentsPanel({ userId = null, canManage = false, accountStatus = "", documentsApi, files = {}, onFilesChange, onActivated, errors = {}, allowDownload = true }) {
@@ -22,6 +23,8 @@ export default function StaffDocumentsPanel({ userId = null, canManage = false, 
   const [notice, setNotice] = useState("");
   const [status, setStatus] = useState(accountStatus);
   const [rowErrors, setRowErrors] = useState({});
+  const [viewing, setViewing] = useState(null);
+  const opener = useRef(null);
 
   const load = useCallback(async () => {
     try {
@@ -64,6 +67,23 @@ export default function StaffDocumentsPanel({ userId = null, canManage = false, 
     } catch (caught) { setRowErrors((value) => ({ ...value, [document.doc_type]: caught.message })); } finally { setBusyType(""); }
   }
 
+  // #87: inline view through the same Management route as Download.
+  async function view(document, event) {
+    opener.current = event?.currentTarget || null;
+    setBusyType(document.doc_type);
+    setRowErrors((value) => ({ ...value, [document.doc_type]: "" }));
+    try {
+      const result = await documentsApi.signedUrl(userId, document.id, "view");
+      setViewing({ document, src: result.url });
+    } catch (caught) { setRowErrors((value) => ({ ...value, [document.doc_type]: caught.message })); } finally { setBusyType(""); }
+  }
+  function closeViewer() { setViewing(null); const node = opener.current; if (node?.isConnected) setTimeout(() => node.focus(), 0); }
+  async function retryView() {
+    const { document } = viewing;
+    try { const result = await documentsApi.signedUrl(userId, document.id, "view"); setViewing({ document, src: result.url }); }
+    catch (caught) { closeViewer(); setRowErrors((value) => ({ ...value, [document.doc_type]: caught.message })); }
+  }
+
   const missingRequired = REQUIRED_DOCUMENTS.filter((doc) => (live ? !current(doc.type) : !files[doc.type]));
   return <section className="staff-documents" aria-labelledby={`staff-docs-${userId ?? "new"}`}>
     <h3 id={`staff-docs-${userId ?? "new"}`}>Documents</h3>
@@ -88,6 +108,7 @@ export default function StaffDocumentsPanel({ userId = null, canManage = false, 
             <label className="staff-file-label" htmlFor={inputId}><span>{stored ? `Replace ${doc.label}` : `Upload ${doc.label}`}</span>
               <input id={inputId} type="file" accept={DOCUMENT_ACCEPT} disabled={Boolean(busyType)} aria-invalid={Boolean(message)} aria-describedby={message ? `${inputId}-error` : undefined}
                 onChange={(event) => { choose(doc.type, event.target.files?.[0]); event.target.value = ""; }} /></label>
+            {stored && allowDownload && <button type="button" onClick={(event) => view(stored, event)} disabled={Boolean(busyType)} aria-label={`View ${doc.label}`}>View</button>}
             {stored && allowDownload && <button type="button" onClick={() => download(stored)} disabled={Boolean(busyType)} aria-label={`Download ${doc.label}`}>Download</button>}
           </div>
           {busyType === doc.type && <p role="status">Working…</p>}
@@ -95,6 +116,7 @@ export default function StaffDocumentsPanel({ userId = null, canManage = false, 
         </li>;
       })}
     </ul>
+    {viewing && <DocumentViewer key={viewing.src} title={ALL_DOCUMENTS.find((item) => item.type === viewing.document.doc_type)?.label || "Document"} kind={viewing.document.content_type?.startsWith("image/") ? "image" : "pdf"} src={viewing.src} onClose={closeViewer} onRetry={retryView} />}
     {missingRequired.length > 0 && <p className="staff-doc-summary">Still needed: {missingRequired.map((doc) => doc.label).join(", ")}.</p>}
   </section>;
 }

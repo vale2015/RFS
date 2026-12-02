@@ -3173,3 +3173,35 @@ button.event-impact-badge:hover {
 .staff-file-label input[type=file]{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
 .staff-modal{max-width:100%;box-sizing:border-box;overflow-x:hidden}
 @media(max-width:520px){.staff-document-row{padding:.5rem}.staff-document-actions{flex-direction:column;align-items:stretch}.staff-document-actions>*{width:100%}.staff-document-actions button{min-height:44px}.staff-doc-state{margin-top:.25rem}}
+
+/* #87 P2: Personal Documents and Payslips use the dashboard button, select and card styles; in-app viewer */
+.staff-pay-page .staff-field{max-width:420px;margin:.5rem 0 1rem}
+.staff-pay-page .staff-field select{min-height:44px;padding:.65rem;border:1px solid #98a2b3;border-radius:7px;background:#fff;font:inherit}
+.staff-pay-page button,.staff-viewer .staff-link-button,.staff-link-button{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:.55rem .8rem;border:1px solid #d72638;border-radius:7px;background:#fff;color:#a31520;font:inherit;font-weight:700;text-decoration:none;cursor:pointer;box-sizing:border-box}
+.staff-pay-page button:hover:not(:disabled),.staff-link-button:hover{background:#fff5f5}
+.staff-pay-page button:disabled{opacity:.55;cursor:not-allowed}
+.staff-pay-page button:focus-visible,.staff-pay-page select:focus-visible,.staff-link-button:focus-visible,.staff-viewer button:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
+.staff-pay-page .staff-document-list{max-width:760px}
+.staff-pay-page .staff-document-row{background:#fff;border-color:#d0d5dd;padding:.75rem 1rem;box-shadow:0 1px 2px rgba(16,24,40,.05)}
+.staff-pay-page .staff-table-scroll{border:1px solid #d0d5dd;border-radius:8px;background:#fff}
+.staff-payslip-table{min-width:0}
+.staff-payslip-table .staff-document-actions{flex-wrap:wrap}
+.staff-viewer{width:min(100%,960px);height:calc(100vh - 2rem);display:flex;flex-direction:column;gap:.5rem;overflow:hidden}
+.staff-viewer-header{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;justify-content:space-between}
+.staff-viewer-header h2{margin:0;font-size:1.15rem;overflow-wrap:anywhere}
+.staff-viewer-frame{flex:1;width:100%;min-height:0;border:1px solid #d0d5dd;border-radius:7px;background:#f9fafb}
+.staff-viewer-image{flex:1;min-height:0;max-width:100%;object-fit:contain;align-self:center}
+.staff-viewer-hint{margin:0;color:#667085}
+@media(max-width:520px){
+  .staff-pay-page .staff-document-actions{flex-direction:column;align-items:stretch}
+  .staff-pay-page .staff-document-actions>*{width:100%}
+  .staff-pay-page button,.staff-viewer .staff-link-button{min-height:44px}
+  .staff-pay-page .staff-field{max-width:none}
+  .staff-payslip-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .staff-payslip-table,.staff-payslip-table tbody,.staff-payslip-table tr,.staff-payslip-table th,.staff-payslip-table td{display:block;width:100%;box-sizing:border-box}
+  .staff-payslip-table tr{padding:.5rem .75rem;border-bottom:1px solid #d0d5dd}
+  .staff-payslip-table th,.staff-payslip-table td{border:0;padding:.25rem 0}
+  .staff-payslip-table td[data-label]::before{content:attr(data-label) ": ";font-weight:700;color:#475467}
+  .staff-viewer{padding:.75rem;height:calc(100vh - 1rem)}
+  .staff-viewer-header .staff-document-actions{width:100%;flex-direction:column;align-items:stretch}
+}

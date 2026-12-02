@@ -33,7 +33,8 @@ export const staffDocumentsApi = {
     if (supersedes) body.append("supersedes", supersedes);
     return fetch(`${API_BASE}/staff/${id}/documents`, { method: "POST", body, cache: "no-store" }).then(parse);
   },
-  signedUrl: (id, documentId) => api(`/${id}/documents/${documentId}/signed-url`, json("POST")),
+  // `mode` "view" (#87) asks for an inline link; omitted keeps the attachment download.
+  signedUrl: (id, documentId, mode) => api(`/${id}/documents/${documentId}/signed-url`, json("POST", mode ? { mode } : undefined)),
   revealSensitive: (id, fields) => api(`/${id}/sensitive-view`, json("POST", { fields })),
 };
 
