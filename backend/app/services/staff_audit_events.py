@@ -20,6 +20,7 @@ STAFF_PAYSLIP_VIEWED = "staff_payslip_viewed"  # #84: Management downloading ano
 
 DOCUMENT_TYPES = ("passport", "right_to_work", "tax_number", "employment_contract", "cv")
 DOCUMENT_CONTENT_TYPES = ("application/pdf", "image/jpeg", "image/png")
+VIEW_MODES = ("view",)  # #87: an in-browser view, recorded apart from a download
 DOCUMENT_DELETE_REASONS = ("draft_cancelled", "draft_expired", "retention", "management")
 
 # Field names that may appear in a ``fields`` list (names only, never values).
@@ -87,14 +88,15 @@ AUDIT_EVENT_SCHEMA = {
          "size_bytes": _bounded_int(1, 4 * 1024 * 1024)},
         {"chat_action_id": _uuid}),
     STAFF_DOCUMENT_URL_ISSUED: (
-        {"document_id": _uuid, "doc_type": _DOC_TYPE, "expires_in": _bounded_int(1, 60)}, {}),
+        {"document_id": _uuid, "doc_type": _DOC_TYPE, "expires_in": _bounded_int(1, 60)},
+        {"mode": _choice(VIEW_MODES)}),  # #87: absent means a download
     STAFF_DOCUMENT_SUPERSEDED: (
         {"document_id": _uuid, "doc_type": _DOC_TYPE, "replaced_by": _uuid}, {}),
     STAFF_DOCUMENT_DELETED: (
         {"document_id": _uuid, "doc_type": _DOC_TYPE,
          "reason": _choice(DOCUMENT_DELETE_REASONS)},
         {"chat_action_id": _uuid}),
-    STAFF_PAYSLIP_VIEWED: ({"month": _month}, {}),
+    STAFF_PAYSLIP_VIEWED: ({"month": _month}, {"mode": _choice(VIEW_MODES)}),
 }
 STAFF_AUDIT_ACTIONS = frozenset(AUDIT_EVENT_SCHEMA)
 

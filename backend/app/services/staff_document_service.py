@@ -19,9 +19,11 @@ from app.services.staff_profile_service import _audit_event, _authorize
 from app.services.staff_retention import DOCUMENT_RETENTION_YEARS, add_years
 from app.services.staff_service import (
     StaffConflict, StaffNotFound, activate_when_documents_complete, completeness_flags)
+from app.services.staff_validation_service import StaffValidationError
 
 logger = logging.getLogger(__name__)
 _EXTENSIONS = {"application/pdf": ".pdf", "image/jpeg": ".jpg", "image/png": ".png"}
+INLINE_CONTENT_TYPES = frozenset({"application/pdf", "image/jpeg", "image/png"})  # #87: viewable in the browser
 
 
 class DocumentNotFound(LookupError):
@@ -119,16 +121,16 @@ def store_document(user_id, doc_type, data, validated, actor_id, supersedes_id=N
             raise
 
 
-def issue_document_url(user_id, document_id, actor_id, client=None):
-    """Issue a 60-second attachment URL for a current document, with an audit row.
+def issue_document_url(user_id, document_id, actor_id, client=None, inline=False):
+    """Issue a 60-second URL (attachment, or inline when ``inline``) for a current document, with an audit row.
 
     The audit row is committed before the URL is returned, so a failed audit
     write returns nothing.
     """
-    return _issue_url(MANAGE_STAFF_DOCUMENTS, user_id, document_id, actor_id, client)
+    return _issue_url(MANAGE_STAFF_DOCUMENTS, user_id, document_id, actor_id, client, inline)
 
 
-def _issue_url(permission, user_id, document_id, actor_id, client):
+def _issue_url(permission, user_id, document_id, actor_id, client, inline=False):
     client = client or get_storage_client()
     with SessionLocal() as db:
         try:
@@ -138,9 +140,16 @@ def _issue_url(permission, user_id, document_id, actor_id, client):
                              {"id": str(document_id), "user_id": user_id}).mappings().first()
             if not row:
                 raise DocumentNotFound("Document not found.")
-            signed = client.create_signed_url(row["storage_key"], row["doc_type"] + _EXTENSIONS[row["content_type"]])
+            if inline and row["content_type"] not in INLINE_CONTENT_TYPES:
+                raise StaffValidationError({"mode": "This file type cannot be viewed in the browser. Download it instead."})
+            name = row["doc_type"] + _EXTENSIONS[row["content_type"]]
+            if inline:
+                signed = client.create_signed_url(row["storage_key"], name, inline=True)
+            else:
+                signed = client.create_signed_url(row["storage_key"], name)
             _audit_event(db, actor_id, user_id, events.STAFF_DOCUMENT_URL_ISSUED, document_id=str(row["id"]),
-                         doc_type=row["doc_type"], expires_in=signed["expires_in"])
+                         doc_type=row["doc_type"], expires_in=signed["expires_in"],
+                         mode="view" if inline else None)
             db.commit()
             return {"document_id": str(row["id"]), "url": signed["url"], "expires_in": signed["expires_in"]}
         except Exception:
@@ -158,7 +167,7 @@ def list_own_documents(actor_id):
         return {"documents": [_public_document(dict(row)) for row in rows]}
 
 
-def issue_own_document_url(document_id, actor_id, client=None):
+def issue_own_document_url(document_id, actor_id, client=None, inline=False):
     """#84: a 60-second link, only for the caller's own stored document (else DocumentNotFound), audited."""
-    return _issue_url(VIEW_OWN_DOCUMENTS, actor_id, document_id, actor_id, client)
+    return _issue_url(VIEW_OWN_DOCUMENTS, actor_id, document_id, actor_id, client, inline)
 

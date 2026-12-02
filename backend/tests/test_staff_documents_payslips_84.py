@@ -147,9 +147,11 @@ class FakeDB:
 class FakeStorage:
     def __init__(self):
         self.signed = []
+        self.inline_flags = []
 
-    def create_signed_url(self, key, download_name="document"):
+    def create_signed_url(self, key, download_name="document", inline=False):
         self.signed.append((key, download_name))
+        self.inline_flags.append(inline)
         return {"url": "https://files.example.invalid/signed?token=SECRET", "expires_in": 60}
 
 
@@ -363,3 +365,113 @@ def test_shift_overview_validates_a_bounded_period(client, query):
 def test_shift_overview_allows_the_maximum_period(client):
     assert client.get("/api/staff/shifts?from=2026-10-01&to=2026-12-31", headers=auth("manager")).status_code == 200  # 92 days
     assert client.get("/api/staff/shifts?from=2026-10-01&to=2027-01-02", headers=auth("manager")).status_code == 400  # 94 days
+
+
+# ---- #87 P1: in-browser view (inline) ---------------------------------------------------------
+
+DOC_IMG = "33333333-4444-4555-8666-777777777777"
+DOC_DOCX = "44444444-5555-4666-8777-888888888888"
+
+
+class _SignSession:
+    def request(self, method, url, **kwargs):
+        class Response:
+            status_code = 200
+
+            @staticmethod
+            def json():
+                return {"signedURL": f"/object/sign/staff-documents/documents/{DOC_OWN}?token=abc.def"}
+        return Response()
+
+
+def test_storage_inline_url_has_no_download_parameter_but_default_keeps_it():
+    client = storage.DocumentStorageClient("https://x.example.invalid", "k" * 30, session=_SignSession())
+    key = f"documents/{DOC_OWN}"
+    default = client.create_signed_url(key, "passport.pdf")
+    inline = client.create_signed_url(key, "passport.pdf", inline=True)
+    assert "&download=passport.pdf" in default["url"]
+    assert "download" not in inline["url"] and inline["expires_in"] == 60 and inline["url"].endswith("token=abc.def")
+
+
+@pytest.mark.parametrize("how", ["json", "query"])
+def test_own_view_mode_returns_inline_link_and_audits_a_view(client, state, bucket, how):
+    kwargs = {"json": {"mode": "view"}} if how == "json" else {"query_string": {"mode": "view"}}
+    response = client.post(f"/api/me/documents/{DOC_OWN}/signed-url", headers=auth("staff"), **kwargs)
+    assert response.status_code == 200 and response.get_json()["expires_in"] == 60
+    assert response.headers["Cache-Control"] == "no-store" and response.headers["X-Content-Type-Options"] == "nosniff"
+    assert bucket.inline_flags == [True]
+    assert state.audit == [{"actor": 9, "target": 9, "action": events.STAFF_DOCUMENT_URL_ISSUED,
+                            "metadata": {"document_id": DOC_OWN, "doc_type": "passport", "expires_in": 60, "mode": "view"}}]
+    assert "SECRET" not in json.dumps(state.audit)
+
+
+def test_default_and_explicit_download_stay_attachment_and_unchanged(client, state, bucket):
+    client.post(f"/api/me/documents/{DOC_OWN}/signed-url", headers=auth("staff"))
+    client.post(f"/api/me/documents/{DOC_OWN}/signed-url", headers=auth("staff"), json={"mode": "download"})
+    assert bucket.inline_flags == [False, False]
+    assert all("mode" not in entry["metadata"] for entry in state.audit) and len(state.audit) == 2
+
+
+@pytest.mark.parametrize("mode", ["preview", "", 1, ["view"]])
+def test_invalid_mode_is_400_and_issues_nothing(client, state, bucket, mode):
+    response = client.post(f"/api/me/documents/{DOC_OWN}/signed-url", headers=auth("staff"), json={"mode": mode})
+    assert response.status_code == 400 and response.get_json()["error"]["code"] == "INVALID_STAFF_FIELDS"
+    assert bucket.signed == [] and state.audit == []
+
+
+def test_view_mode_allows_images_but_refuses_other_stored_types(client, state, bucket):
+    state.documents[DOC_IMG] = dict(state.documents[DOC_OWN], id=DOC_IMG, content_type="image/png", storage_key="k/img")
+    state.documents[DOC_DOCX] = dict(state.documents[DOC_OWN], id=DOC_DOCX, storage_key="k/docx",
+                                     content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+    ok = client.post(f"/api/me/documents/{DOC_IMG}/signed-url", headers=auth("staff"), json={"mode": "view"})
+    assert ok.status_code == 200 and bucket.signed == [("k/img", "passport.png")]
+    state.audit.clear()
+    refused = client.post(f"/api/me/documents/{DOC_DOCX}/signed-url", headers=auth("staff"), json={"mode": "view"})
+    assert refused.status_code == 400 and refused.get_json()["error"]["fields"]["mode"]
+    assert len(bucket.signed) == 1 and state.audit == []
+
+
+def test_view_mode_is_own_only_for_staff_and_supervisor(client, state, bucket):
+    body = {"mode": "view"}
+    for role in ("staff", "supervisor"):
+        assert client.post(f"/api/me/documents/{DOC_OTHER}/signed-url", headers=auth(role), json=body).status_code == 404
+        assert client.post(f"/api/staff/5/documents/{DOC_OTHER}/signed-url", headers=auth(role), json=body).status_code == 403
+    assert client.post(f"/api/me/documents/{DOC_OWN}/signed-url", headers=auth("supervisor"), json=body).status_code == 404
+    assert bucket.signed == [] and state.audit == []
+
+
+def test_management_view_mode_works_for_any_staff_member_and_is_audited(client, state, bucket):
+    response = client.post(f"/api/staff/5/documents/{DOC_OTHER}/signed-url", headers=auth("manager"), json={"mode": "view"})
+    assert response.status_code == 200 and bucket.inline_flags == [True]
+    assert state.audit[-1]["actor"] == 1 and state.audit[-1]["target"] == 5
+    assert state.audit[-1]["metadata"]["mode"] == "view"
+    assert client.post(f"/api/staff/5/documents/{DOC_OWN}/signed-url", headers=auth("manager"),
+                       json={"mode": "view"}).status_code == 404  # wrong owner
+    assert client.post(f"/api/staff/5/documents/{DOC_OTHER}/signed-url", headers=auth("manager"),
+                       json={"mode": "bad"}).status_code == 400
+
+
+def test_payslip_inline_option_and_default_disposition(client, state):
+    own = client.get("/api/me/payslips/2026-10.pdf?inline=1", headers=auth("staff"))
+    assert own.headers["Content-Disposition"] == 'inline; filename="payslip-2026-10.pdf"'
+    assert own.headers["Cache-Control"] == "no-store" and own.headers["X-Content-Type-Options"] == "nosniff"
+    assert state.audit == []  # own payslips were never audited
+    plain = client.get("/api/me/payslips/2026-10.pdf", headers=auth("staff"))
+    assert plain.headers["Content-Disposition"].startswith("attachment;")
+    assert plain.headers["X-Content-Type-Options"] == "nosniff"
+    off = client.get("/api/me/payslips/2026-10.pdf?inline=0", headers=auth("staff"))
+    assert off.headers["Content-Disposition"].startswith("attachment;")
+    bad = client.get("/api/me/payslips/2026-10.pdf?inline=yes", headers=auth("staff"))
+    assert bad.status_code == 400 and bad.mimetype == "application/json"
+
+
+def test_management_payslip_view_is_audited_apart_from_a_download(client, state):
+    view = client.get("/api/staff/5/payslips/2026-10.pdf?inline=1", headers=auth("manager"))
+    assert view.status_code == 200 and view.headers["Content-Disposition"].startswith("inline;")
+    assert view.headers["X-Content-Type-Options"] == "nosniff" and view.headers["Cache-Control"] == "no-store"
+    download = client.get("/api/staff/5/payslips/2026-10.pdf", headers=auth("manager"))
+    assert download.headers["Content-Disposition"].startswith("attachment;")
+    assert [a["metadata"] for a in state.audit] == [{"month": "2026-10", "mode": "view"}, {"month": "2026-10"}]
+    for role in ("staff", "supervisor"):
+        assert client.get("/api/staff/5/payslips/2026-10.pdf?inline=1", headers=auth(role)).status_code == 403
+    assert len(state.audit) == 2
