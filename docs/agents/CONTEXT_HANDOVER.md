@@ -1,5 +1,15 @@
 # RFS current handover
 
+## 2026-12-02 checkpoint: #86 released (Verify release); #85 planned
+
+- #86 removed weather and events across the whole app (PM decision 2026-12-02). STANDARD tier. P1 backend review passed (917 passed, 8 skipped); P2 frontend and chatbot review passed (153 component, 61 unit and 61 route tests, lint, build).
+- Git `main` 59bbe45 (PM said "merge #86"); no migration. GitHub checks passed; Vercel `rfs` and `rfs-backend` production READY.
+- Live checks as demo manager: weather and events routes and `/dashboard/local-events` return 404; the 2026-11-29 management report returns JSON, CSV and PDF with no weather or events; the chatbot answers a weather question with its unknown reply.
+- Tracker #86 is Verify release; Trello #86 is IN REVIEW. Open: PM acceptance; optional cleanup of unused CSS and `.env.example` keys; PM decision on deleting the provider keys from Vercel.
+- #84 is still Verify release, waiting for the PM browser check and acceptance.
+- #85 chatbot self-service is Open (READY) with PM decisions recorded. The chatbot does not retrieve documents and links to Personal Documents instead; a security reviewer runs on P2 only. It starts after #84 acceptance.
+- Pushing to main was blocked once by the auto-mode safety check; the PM then approved the merge explicitly.
+
 ## 2026-12-01 checkpoint: #84 released, Verify release (PM acceptance pending)
 
 - Git `main`: 572762b (merge of P1-P3) and 9e4229f (P4 notes and demo shift seed). GitHub checks passed; Vercel `rfs` and `rfs-backend` production READY.
