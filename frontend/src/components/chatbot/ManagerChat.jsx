@@ -10,11 +10,13 @@ import StaffManagement from "@/components/staff/StaffManagement";
 import useSession from "@/hooks/useSession";
 import { downloadManagementReport, downloadSavedReport } from "@/lib/report-download";
 import { ROLES } from "@/lib/permissions";
+import { canUseAssistant, suggestionsFor } from "@/lib/chatbot-actions.mjs";
+import ChatReplyActions from "./ChatReplyActions";
 import "react-datepicker/dist/react-datepicker.css";
 
 const PANEL_ID = "rfs-assistant-panel";
 const GREETING = "👋 Hi there! I’m your RFS Assistant! I’m here to make your day easier. I can handle reports or help you manage your staff. Just tell me what you need!";
-const SUGGESTIONS = ["Check today's bookings", "Show reservation forecast", "Suggest staffing for this week", "Generate a report"];
+const OWN_GREETING = "👋 Hi there! I’m your RFS Assistant. I can show your payslips and shifts, check your documents, or point you to the right page. Just tell me what you need!";
 
 function calendarDateString(date) {
   const year = date.getFullYear();
@@ -37,7 +39,9 @@ export default function ManagerChat() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [input, setInput] = useState("");
-  const [messages, setMessages] = useState([{ role: "assistant", text: GREETING }]);
+  const isManager = user?.role === ROLES.MANAGER;
+  const greeting = isManager ? GREETING : OWN_GREETING;
+  const [messages, setMessages] = useState([{ role: "assistant", text: greeting, greeting: true }]);
   const [staffFlow, setStaffFlow] = useState(null);
   const [staffBusy, setStaffBusy] = useState(false);
   const [staffDraft, setStaffDraft] = useState(false);
@@ -55,8 +59,8 @@ export default function ManagerChat() {
   const datePickerRef = useRef(null);
   const scrollRef = useRef(null);
 
-  const append = useCallback((role, text) => {
-    setMessages((current) => [...current, { role, text }]);
+  const append = useCallback((role, text, extra) => {
+    setMessages((current) => [...current, { role, text, ...(extra || {}) }]);
   }, []);
 
   const resetConversation = useCallback(async () => {
@@ -64,7 +68,7 @@ export default function ManagerChat() {
     setStaffFlow(null);
     setStaffDraft(false);
     setStaffEngaged(false);
-    setMessages([{ role: "assistant", text: GREETING }]);
+    setMessages([{ role: "assistant", text: greeting, greeting: true }]);
     setReportContext(null);
     setPendingReport(null);
     setStaffWorkspace(false);
@@ -72,7 +76,7 @@ export default function ManagerChat() {
     setInput("");
     setError("");
     window.requestAnimationFrame(() => inputRef.current?.focus());
-  }, []);
+  }, [greeting]);
 
   const close = useCallback(() => {
     setOpen(false);
@@ -130,11 +134,11 @@ export default function ManagerChat() {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
   }, [messages, staffWorkspace]);
 
-  if (user?.role !== ROLES.MANAGER) return null;
+  if (!canUseAssistant(user)) return null;
 
   async function sendMessage(message, requestMessage = message) {
     if (!message || loading || !ready) return;
-    const staff = staffCommand(message);
+    const staff = isManager ? staffCommand(message) : null;
     if (staff) { setStaffFlow(staff); setStaffWorkspace(false); setPendingReport(null); setInput(""); return; }
     let focusCalendar = false;
     setInput("");
@@ -171,13 +175,15 @@ export default function ManagerChat() {
         await downloadManagementReport(body.download.format, body.download.selectedDate, body.download.days);
         append("assistant", `Downloaded the ${body.download.days}-day report for ${body.download.selectedDate} as ${body.download.format.toUpperCase()}.`);
       } else {
-        append("assistant", body.text || "I could not complete that request.");
+        append("assistant", body.text || "I could not complete that request.", { source: typeof body.source === "string" ? body.source : undefined, actions: Array.isArray(body.actions) ? body.actions : undefined });
       }
       if (body.report_ref) {
         setReportContext({ last_report_date: body.report_ref.selected_date, last_report_days: body.report_ref.days_ahead, last_report_id: body.report_ref.id || null });
       }
-      setStaffWorkspace(body.workspace === "staff");
-      if (body.workspace === "staff") setStaffSearch(body.search || "");
+      // Client guard: the staff workspace is Management-only even if a reply asks for it.
+      const openWorkspace = body.workspace === "staff" && isManager;
+      setStaffWorkspace(openWorkspace);
+      if (openWorkspace) setStaffSearch(body.search || "");
     } catch (caught) {
       append("assistant", caught.message || "That request failed. Please try again.");
     } finally {
@@ -223,7 +229,7 @@ export default function ManagerChat() {
               <Image src="/brand/rfs-ai-mascot-v2.png" alt="" width={56} height={56} />
               <div>
                 <h2 id="manager-chat-title">RFS AI</h2>
-                <p>{modelEnabled ? "Restaurant assistant · AI configured" : "Restaurant tools"}</p>
+                <p>{!isManager ? "Your pay, shifts and documents" : modelEnabled ? "Restaurant assistant · AI configured" : "Restaurant tools"}</p>
               </div>
             </div>
             <div className="manager-chat-header-actions">
@@ -235,12 +241,13 @@ export default function ManagerChat() {
             {messages.map((item, index) => (
               <div className={`manager-chat-message manager-chat-${item.role}`} key={index}>
                 <span>{item.role === "user" ? "You" : "RFS"}</span>
-                <p>{item.text}</p>
+                <p>{item.greeting ? greeting : item.text}</p>
+                {item.role === "assistant" && (item.actions || item.source) && <ChatReplyActions reply={item} user={user} onNavigate={close} />}
               </div>
             ))}
             {ready && !staffFlow && !staffWorkspace && !messages.some((item) => item.role === "user") && <div className="manager-chat-suggestions" aria-label="Suggested requests">
-              <button type="button" disabled={loading} onClick={() => { setStaffFlow({ kind: "choose" }); setStaffWorkspace(false); setPendingReport(null); setInput(""); }}>Manage staff</button>
-              {SUGGESTIONS.map((suggestion) => <button key={suggestion} type="button" onClick={() => { setInput(suggestion); inputRef.current?.focus(); }}>{suggestion}</button>)}
+              {isManager && <button type="button" disabled={loading} onClick={() => { setStaffFlow({ kind: "choose" }); setStaffWorkspace(false); setPendingReport(null); setInput(""); }}>Manage staff</button>}
+              {suggestionsFor(user).map((suggestion) => <button key={suggestion} type="button" onClick={() => { setInput(suggestion); inputRef.current?.focus(); }}>{suggestion}</button>)}
             </div>}
             {loading && <p className="manager-chat-pending" role="status">Working on your request…</p>}
             {error && <p className="manager-chat-error" role="alert">{error}</p>}
@@ -274,7 +281,7 @@ export default function ManagerChat() {
               />
               <button type="submit" disabled={!ready || loading || !input.trim()}>Send</button>
             </div>
-            <small>Staff changes use secure forms and confirmation. AI never receives staff records or passwords.</small>
+            <small>{isManager ? "Staff changes use secure forms and confirmation. AI never receives staff records or passwords." : "I only show your own payslips, shifts and documents. AI never receives your pay or personal details."}</small>
           </form>}
         </section>
       )}

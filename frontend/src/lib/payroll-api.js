@@ -29,14 +29,15 @@ export const ownDocumentsApi = {
 export const payslipsApi = {
   list: (userId) => get(userId == null ? "/me/payslips" : `/staff/${userId}/payslips`),
   pdfPath: (userId, month) => (userId == null ? `/me/payslips/${month}.pdf` : `/staff/${userId}/payslips/${month}.pdf`),
-  async download(userId, month) {
-    const response = await fetch(`${API_BASE}${this.pdfPath(userId, month)}`, { cache: "no-store" });
+  // `source` "chat" (#85, Management route only) tags the audit row of a payslip opened from the chatbot.
+  async download(userId, month, source) {
+    const response = await fetch(`${API_BASE}${this.pdfPath(userId, month)}${source === "chat" && userId != null ? "?source=chat" : ""}`, { cache: "no-store" });
     if (!response.ok) await parse(response);
     return response.blob();
   },
   // #87: the same route with ?inline=1 returns the PDF for in-app viewing.
-  async view(userId, month) {
-    const response = await fetch(`${API_BASE}${this.pdfPath(userId, month)}?inline=1`, { cache: "no-store" });
+  async view(userId, month, source) {
+    const response = await fetch(`${API_BASE}${this.pdfPath(userId, month)}?inline=1${source === "chat" && userId != null ? "&source=chat" : ""}`, { cache: "no-store" });
     if (!response.ok) await parse(response);
     return response.blob();
   },
