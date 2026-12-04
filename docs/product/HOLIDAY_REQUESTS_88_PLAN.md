@@ -97,3 +97,9 @@ Tracker: [#88](IMPROVEMENT_TRACKER.md). Proposed 2 December 2026 at the PM's req
    - Payslips keep using shift hours as they are. Holiday pay is not in scope.
 4. **Email notifications** go to the backlog as **#89**. #88 uses in-app notifications only.
 5. **Half days are allowed.** The first or last day of a request can be a half day, counted as 0.5 against the allowance.
+
+## PM decisions (4 December 2026)
+
+6. **No self-approval.** A Management user cannot approve or reject their own request; a different Management user must decide it. The server refuses self-decisions, and the To decide list leaves out the user's own requests. The live project already has 7 active Management users (read-only check, 4 December), so none needs creating.
+7. **Management sees new requests in the dashboard.** Each new request appears as a notification in the Management dashboard's notification bell, opening the request in the To decide tab.
+8. **Counted days.** A holiday can be requested and approved on any day of the week. Monday is the restaurant's closing day, so Mondays are not deducted from the allowance; Tuesday to Sunday count, with half days as 0.5. A request that covers only Mondays deducts nothing and is refused with a clear message. This replaces the earlier Monday-to-Friday assumption.

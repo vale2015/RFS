@@ -1,5 +1,20 @@
 # RFS current handover
 
+## 2026-12-04 checkpoint: #88 database and backend reviewed; frontend next
+
+- PM rule (4 December, now in CLAUDE.md): split big tasks into small steps, each in a fresh context, time-limited. Stop any local server a reviewer starts.
+- Branch `feat/88-holiday-requests`, nothing committed, nothing applied live. Tracker #88 Partial; Trello #88 IN PROGRESS (no labels).
+- Database (reviewed PASS): migration `20261204120000_holiday_requests_88.sql` (table, checks, overlap exclusion without extensions, RLS, no client grants) plus the `in_app_notifications` event_type CHECK now allowing `holiday_requested` and `holiday_decided` (the one non-additive change; live constraint name confirmed read-only). `verify_holiday_requests.sql` and the CI replay step.
+- Backend (review A, allowance re-review and review B all PASS): `holiday_service.py`, `holiday_controller.py`, `holiday_route.py`, 57 tests in `test_holiday_requests_88.py`; permissions `request_holiday` (all roles) and `decide_holiday_requests` (Management), mirrored in `frontend/src/lib/permissions.js`. 1023 backend tests pass outside `tests/integration` (1040 total; integration needs a DB URL). Real SQL checked on local PGlite (scratchpad harness, not durable).
+- PM decisions applied (plan decisions 6-8): Tuesday to Sunday counted, Mondays not deducted, Monday-only or Monday half day refused; no self-approval (403) and own requests hidden from the Management list; requester never notified of their own request; allowance cumulative by date (days earned by each holiday's last day); dates in Europe/London.
+- API for the frontend: `POST/GET /api/me/holiday-requests` (GET includes allowance: earned to date, approved, pending, remaining), `POST /api/me/holiday-requests/<id>/cancel`, `GET /api/holiday-requests?status=&from=&to=`, `POST /api/holiday-requests/<id>/approve`, `POST /api/holiday-requests/<id>/reject` with `reason`. Notifications: `event_type` `holiday_requested` (Management) or `holiday_decided` (requester), `source_id` = request id. Shifts carry `holiday_approved`.
+- Remaining steps, one fresh specialist each, time-limited:
+  1. P3a frontend: Holiday Requests sidebar page for every role, form (dates, half days, note, counted days), My requests with cancel; allowance labelled "earned to date"; review.
+  2. P3b frontend: Management To decide tab with Approve and Reject (reason required); bell links for both event types; Holidays approved label on Staff Shifts and own shifts; review.
+  3. P4a chatbot: holiday_request opens the form in chat, holiday_status for own requests; review.
+  4. P4b chatbot: Management holiday_pending; review.
+  5. P5: explain changes, PM approval to merge (pushing the migration to main applies it live), live checks with the three demo logins, backlog handoff.
+
 ## 2026-12-04 checkpoint: #91 Done
 
 - #91 is Done (PM accepted 4 December after a browser check of the preselect link). It adds a chatbot answer for Management on a named person's missing documents, with a Personal Documents link that preselects the person through ?staff=<id>.

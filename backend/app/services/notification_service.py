@@ -25,6 +25,39 @@ def create_report_saved_notification(db, recipient_id, report_id, selected_date)
     })
 
 
+def _clip(value, limit):
+    value = str(value)
+    return value if len(value) <= limit else value[:limit - 3] + "..."
+
+
+def create_holiday_requested_notifications(db, request_id, requester_id, body):
+    """#88: one notification per active Management user (not the requester), in the caller's transaction."""
+    db.execute(text("""
+        INSERT INTO public.in_app_notifications
+            (recipient_id, event_type, source_id, dedupe_key, title, body)
+        SELECT m.id, 'holiday_requested', :request_id,
+               CAST(:key_prefix AS text) || m.id::text, 'New holiday request', :body
+        FROM public.users m
+        WHERE m.role = 'manager' AND m.status = 'active' AND m.id <> :requester_id
+        ON CONFLICT (dedupe_key) DO NOTHING
+    """), {"request_id": request_id, "requester_id": requester_id,
+           "key_prefix": f"holiday_requested:{request_id}:", "body": _clip(body, 500)})
+
+
+def create_holiday_decided_notification(db, recipient_id, request_id, approved, body):
+    """#88: tell the requester the outcome; a reject reason is part of the body."""
+    status = "approved" if approved else "rejected"
+    db.execute(text("""
+        INSERT INTO public.in_app_notifications
+            (recipient_id, event_type, source_id, dedupe_key, title, body)
+        VALUES
+            (:recipient_id, 'holiday_decided', :request_id, :dedupe_key, :title, :body)
+        ON CONFLICT (dedupe_key) DO NOTHING
+    """), {"recipient_id": recipient_id, "request_id": request_id,
+           "dedupe_key": f"holiday_decided:{request_id}:{status}:{recipient_id}",
+           "title": f"Holiday request {status}", "body": _clip(body, 500)})
+
+
 def _prune_expired(db):
     db.execute(text("""
         DELETE FROM public.in_app_notifications WHERE id IN (
