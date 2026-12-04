@@ -1,2 +1,12 @@
-"use client";import{useCallback,useEffect,useState}from"react";
-export default function useSession(){const[user,setUser]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState("");const[version,setVersion]=useState(0);const refreshSession=useCallback(()=>setVersion(v=>v+1),[]);useEffect(()=>{const controller=new AbortController();fetch("/api/auth/session",{signal:controller.signal,cache:"no-store"}).then(async r=>{const data=await r.json();if(!r.ok)throw new Error(data?.error||"Unable to verify session.");return data}).then(data=>setUser(data.user)).catch(e=>{if(e.name!=="AbortError"){setUser(null);setError(e.message)}}).finally(()=>{if(!controller.signal.aborted)setLoading(false)});return()=>controller.abort()},[version]);return{user,permissions:user?.permissions||[],authenticated:Boolean(user),loading,error,refreshSession}}
+"use client";
+
+import { useContext } from "react";
+import { SessionContext } from "@/components/auth/SessionProvider";
+
+const NO_PROVIDER = { user: null, loading: false, error: "", refreshSession: () => {} };
+
+// Reads the session shared by SessionProvider; it never fetches on its own.
+export default function useSession() {
+  const { user, loading, error, refreshSession } = useContext(SessionContext) || NO_PROVIDER;
+  return { user, permissions: user?.permissions || [], authenticated: Boolean(user), loading, error, refreshSession };
+}

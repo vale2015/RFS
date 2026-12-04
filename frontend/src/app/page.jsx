@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import LoginForm from "@/components/auth/loginForm";
 import "./login-redesign.css";
@@ -14,6 +14,11 @@ export default function HomePage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+
+  // Warm the dashboard route while the user types their credentials.
+  useEffect(() => {
+    router.prefetch("/dashboard");
+  }, [router]);
 
   // Send the login details to the same-origin Next.js authentication route.
   const handleLogin = async (event) => {
@@ -49,7 +54,6 @@ export default function HomePage() {
 
       // Every role lands on /dashboard; business widgets there depend on view_dashboard.
       router.replace("/dashboard");
-      router.refresh();
     } catch (error) {
       console.error("Login request failed:", error);
       setError("Unable to connect to the server.");
