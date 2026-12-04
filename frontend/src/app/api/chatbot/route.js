@@ -88,6 +88,8 @@ export async function POST(request) {
         // The label is accepted only if this role may use it. Parameters come from the local parser, never the model.
         if (!intentAllowed(access, label)) return refuse();
         intent = SELF_SERVICE_INTENTS.includes(label) ? buildSelfServiceIntent(label, body.message) : { intent: label };
+        // A label can be rewritten when another person is named (#91); the rewritten intent needs its own permission.
+        if (!intentAllowed(access, intent.intent)) return refuse();
       }
       catch (error) {
         const diagnostics = modelFailureDiagnostics(error);
