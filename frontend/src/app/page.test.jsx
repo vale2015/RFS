@@ -4,7 +4,7 @@ import "@testing-library/jest-dom/vitest";
 import { afterEach, expect, test, vi } from "vitest";
 import HomePage from "./page";
 
-const router = vi.hoisted(() => ({ replace: vi.fn(), refresh: vi.fn() }));
+const router = vi.hoisted(() => ({ replace: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("./login-redesign.css", () => ({}));
 
@@ -19,4 +19,7 @@ test.each(["manager", "supervisor", "staff"])("a %s sign-in lands on /dashboard"
   await user.click(screen.getByRole("button", { name: /sign in|log in/i }));
   await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/dashboard"));
   expect(router.replace).not.toHaveBeenCalledWith("/dashboard/profile");
+  expect(router.replace).toHaveBeenCalledTimes(1);
+  expect(router.refresh).not.toHaveBeenCalled();
+  expect(router.prefetch).toHaveBeenCalledWith("/dashboard");
 });
