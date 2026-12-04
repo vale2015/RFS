@@ -7,16 +7,17 @@ import StaffConversation from "./StaffConversation";
 import { staffCommand } from "@/lib/chatbot-staff.mjs";
 import { detectSensitiveInput, SENSITIVE_INPUT_CATEGORY, SENSITIVE_INPUT_REPLY } from "@/lib/sensitive-input.mjs";
 import StaffManagement from "@/components/staff/StaffManagement";
+import HolidayRequests from "@/components/staff/HolidayRequests";
 import useSession from "@/hooks/useSession";
 import { downloadManagementReport, downloadSavedReport } from "@/lib/report-download";
-import { ROLES } from "@/lib/permissions";
+import { PERMISSIONS, ROLES, hasPermission } from "@/lib/permissions";
 import { canUseAssistant, suggestionsFor } from "@/lib/chatbot-actions.mjs";
 import ChatReplyActions from "./ChatReplyActions";
 import "react-datepicker/dist/react-datepicker.css";
 
 const PANEL_ID = "rfs-assistant-panel";
 const GREETING = "👋 Hi there! I’m your RFS Assistant! I’m here to make your day easier. I can handle reports or help you manage your staff. Just tell me what you need!";
-const OWN_GREETING = "👋 Hi there! I’m your RFS Assistant. I can show your payslips and shifts, check your documents, or point you to the right page. Just tell me what you need!";
+const OWN_GREETING = "👋 Hi there! I’m your RFS Assistant. I can show your payslips and shifts, check your documents, help with holiday requests, or point you to the right page. Just tell me what you need!";
 
 function calendarDateString(date) {
   const year = date.getFullYear();
@@ -51,6 +52,9 @@ export default function ManagerChat() {
   const staffRef = useRef(null);
   const [staffWorkspace, setStaffWorkspace] = useState(false);
   const [staffSearch, setStaffSearch] = useState("");
+  // #88 P4a: the same holiday form as the Holiday Requests page, rendered inside the chat. It submits straight to the
+  // holiday service; nothing typed in it is sent to the assistant or the AI model.
+  const [holidayForm, setHolidayForm] = useState(false);
   const [modelEnabled, setModelEnabled] = useState(false);
   const [reportContext, setReportContext] = useState(null);
   const [pendingReport, setPendingReport] = useState(null);
@@ -73,6 +77,7 @@ export default function ManagerChat() {
     setPendingReport(null);
     setStaffWorkspace(false);
     setStaffSearch("");
+    setHolidayForm(false);
     setInput("");
     setError("");
     window.requestAnimationFrame(() => inputRef.current?.focus());
@@ -184,6 +189,8 @@ export default function ManagerChat() {
       const openWorkspace = body.workspace === "staff" && isManager;
       setStaffWorkspace(openWorkspace);
       if (openWorkspace) setStaffSearch(body.search || "");
+      // Client guard: the form opens only for a user who holds the holiday permission, whatever a reply says.
+      setHolidayForm(body.holiday_form === true && hasPermission(user, PERMISSIONS.REQUEST_HOLIDAY));
     } catch (caught) {
       append("assistant", caught.message || "That request failed. Please try again.");
     } finally {
@@ -265,6 +272,7 @@ export default function ManagerChat() {
               />
             </div>}
             {staffFlow && <StaffConversation key={user.id} ref={staffRef} command={staffFlow} actorId={user.id} onBusyChange={setStaffBusy} onDraftChange={setStaffDraft} onExit={exitStaffFlow} onOtherControls={() => { setStaffFlow(null); setStaffWorkspace(true); }} />}
+            {holidayForm && <div className="manager-chat-workspace"><HolidayRequests formOnly idPrefix="chat-holiday" /><button type="button" onClick={() => { setHolidayForm(false); window.requestAnimationFrame(() => inputRef.current?.focus()); }}>Close holiday form</button></div>}
             {staffWorkspace && <div className="manager-chat-workspace"><StaffManagement initialSearch={staffSearch} /></div>}
           </div>
           {!staffFlow && <form className="manager-chat-composer" onSubmit={submit}>

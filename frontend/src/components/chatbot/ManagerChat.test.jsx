@@ -501,3 +501,44 @@ test.each(["staff", "supervisor"])("%s never opens the staff workspace even if a
   expect(await screen.findByText("Opening staff.")).toBeInTheDocument();
   expect(screen.queryByText("Secure staff workspace")).not.toBeInTheDocument();
 });
+
+// #88 P4a: the holiday form opens inside the chat, submits straight to the holiday service and never to the assistant.
+test.each(["staff", "supervisor", "manager"])("%s: a holiday request reply opens the form; the submit goes to the holiday service only", async (role) => {
+  const user = userEvent.setup();
+  useSession.mockReturnValue({ user: { id: 9, role, permissions: [...OWN_PERMISSIONS, PERMISSIONS.REQUEST_HOLIDAY] } });
+  fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ conversation_enabled: true }) });
+  fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ text: "Fill in the holiday request form below.", source: "holiday_request", holiday_form: true, actions: [{ type: "link", label: "x", href: "/dashboard/holiday-requests" }] }) });
+  fetch.mockResolvedValueOnce({ ok: true, status: 201, json: async () => ({ request: { id: 1 } }) });
+  render(<ManagerChat />);
+  await user.click(screen.getByRole("button", { name: "Open RFS assistant" }));
+  await chatReady();
+  await user.click(screen.getByRole("textbox", { name: "Your message" })); await user.paste("can i book holidys?");
+  await user.click(screen.getByRole("button", { name: "Send" }));
+  const form = await screen.findByRole("region", { name: "Holiday request form" });
+  fireEvent.change(within(form).getByLabelText("Start date"), { target: { value: "2026-12-23" } });
+  fireEvent.change(within(form).getByLabelText("End date"), { target: { value: "2026-12-24" } });
+  fireEvent.change(within(form).getByLabelText(/Note/), { target: { value: "PRIVATE-NOTE" } });
+  await user.click(within(form).getByRole("button", { name: "Send request" }));
+  expect(await within(form).findByText(/pending a decision/)).toBeInTheDocument();
+  const urls = fetch.mock.calls.map((call) => String(call[0]));
+  expect(urls.filter((url) => url.includes("/api/chatbot"))).toHaveLength(2); // availability check and the one chat message
+  const holidayPost = fetch.mock.calls.find((call) => String(call[0]).includes("/me/holiday-requests"));
+  expect(holidayPost[1].method).toBe("POST");
+  expect(JSON.parse(holidayPost[1].body)).toMatchObject({ start_date: "2026-12-23", end_date: "2026-12-24", note: "PRIVATE-NOTE" });
+  const chatBodies = fetch.mock.calls.filter((call) => String(call[0]).includes("/api/chatbot") && call[1]?.method === "POST").map((call) => call[1].body);
+  expect(chatBodies.join("")).not.toMatch(/PRIVATE-NOTE|2026-12-23/);
+}, 20000);
+
+test("a reply asking for the holiday form is ignored for a user without request_holiday", async () => {
+  const user = userEvent.setup();
+  useSession.mockReturnValue({ user: { id: 9, role: "staff", permissions: OWN_PERMISSIONS } });
+  fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ conversation_enabled: true }) });
+  fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ text: "Form please.", holiday_form: true }) });
+  render(<ManagerChat />);
+  await user.click(screen.getByRole("button", { name: "Open RFS assistant" }));
+  await chatReady();
+  await user.type(screen.getByRole("textbox", { name: "Your message" }), "holiday");
+  await user.click(screen.getByRole("button", { name: "Send" }));
+  expect(await screen.findByText("Form please.")).toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Holiday request form" })).not.toBeInTheDocument();
+});

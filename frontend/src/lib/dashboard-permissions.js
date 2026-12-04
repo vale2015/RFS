@@ -13,6 +13,7 @@ const ROUTE_PERMISSIONS = {
   "/dashboard/staff": PERMISSIONS.MANAGE_STAFF_ACCOUNTS,
   "/dashboard/personal-documents": PERMISSIONS.VIEW_OWN_DOCUMENTS,
   "/dashboard/payslips": PERMISSIONS.VIEW_OWN_PAYSLIPS,
+  "/dashboard/holiday-requests": PERMISSIONS.REQUEST_HOLIDAY,
   "/dashboard/staff-shifts": PERMISSIONS.VIEW_STAFF_SHIFTS,
   "/dashboard/profile": PERMISSIONS.VIEW_OWN_PROFILE,
   "/dashboard/settings": PERMISSIONS.VIEW_OWN_PROFILE,
