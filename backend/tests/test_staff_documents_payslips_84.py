@@ -78,6 +78,7 @@ class State:
                         "content_type": "application/pdf", "size_bytes": 100, "storage_key": "k/other", "uploaded_at": None},
         }
         self.audit = []
+        self.holidays = []  # #88: approved (user_id, start_date, end_date) rows
 
 
 class FakeDB:
@@ -144,6 +145,9 @@ class FakeDB:
         if sql.startswith("SELECT shift_date,start_time,end_time,hours FROM public.staff_shifts"):
             rows = [r for r in s.shifts if r["user_id"] == p["id"] and p["first"] <= r["shift_date"] <= p["last"]]
             return Result([dict(r) for r in sorted(rows, key=lambda r: (r["shift_date"], r["start_time"]))])
+        if sql.startswith("SELECT user_id,start_date,end_date FROM public.holiday_requests"):
+            return Result([{"user_id": u, "start_date": a, "end_date": b} for u, a, b in s.holidays
+                           if a <= p["last"] and b >= p["first"] and p.get("id", u) == u])
         raise AssertionError("unexpected SQL: " + sql)
 
 
@@ -348,7 +352,7 @@ def test_shift_overview_lists_staff_pay_and_shifts_without_identity_fields(clien
     wendy, owner = people[9], people[1]
     assert wendy["job_role"] == "Waiter" and wendy["hourly_wage"] == "13.26" and wendy["annual_salary"] is None
     assert wendy["total_hours"] == "14.50"
-    assert wendy["shifts"][0] == {"date": "2026-10-03", "start": "10:00", "end": "18:30", "hours": "8.50"}
+    assert wendy["shifts"][0] == {"date": "2026-10-03", "start": "10:00", "end": "18:30", "hours": "8.50", "holiday_approved": False}
     assert owner["annual_salary"] == "52000.00" and owner["hourly_equivalent"] == "25.00" and owner["hourly_wage"] is None
     assert people[8]["shifts"] == [] and people[8]["total_hours"] == "0.00"
     text = response.get_data(as_text=True)
@@ -503,14 +507,14 @@ def test_own_shifts_return_only_the_session_users_rows(client, role, uid, hours,
     text = response.get_data(as_text=True)
     assert "example.invalid" not in text and "Pat Pizza" not in text and "user_id" not in text
     for shift in body["shifts"]:
-        assert set(shift) == {"date", "start", "end", "hours", "job_role"}
+        assert set(shift) == {"date", "start", "end", "hours", "job_role", "holiday_approved"}
 
 
 def test_own_shift_details_and_period_bounds(client):
     body = client.get("/api/me/shifts?from=2026-10-04&to=2026-11-02", headers=auth("staff")).get_json()
     assert body["shifts"] == [
-        {"date": "2026-10-04", "start": "17:00", "end": "23:00", "hours": "6.00", "job_role": "Waiter"},
-        {"date": "2026-11-02", "start": "09:00", "end": "12:20", "hours": "3.33", "job_role": "Waiter"}]
+        {"date": "2026-10-04", "start": "17:00", "end": "23:00", "hours": "6.00", "job_role": "Waiter", "holiday_approved": False},
+        {"date": "2026-11-02", "start": "09:00", "end": "12:20", "hours": "3.33", "job_role": "Waiter", "holiday_approved": False}]
     assert body["total_hours"] == "9.33"
     empty = client.get("/api/me/shifts?from=2026-01-01&to=2026-01-31", headers=auth("staff")).get_json()
     assert empty["shifts"] == [] and empty["total_hours"] == "0.00"
@@ -585,3 +589,16 @@ def test_audit_schema_allows_only_the_chat_source():
         events.build_audit_metadata(events.STAFF_PAYSLIP_VIEWED, month="2026-10", source="other")
     with pytest.raises(ValueError):
         events.build_audit_metadata(events.STAFF_DOCUMENT_URL_ISSUED, document_id=DOC_OWN, doc_type="cv", expires_in=60, source="chat")
+
+
+# ---- #88 holiday flag -------------------------------------------------------------------------
+
+def test_approved_holiday_flags_shifts_without_changing_them(client, state):
+    state.holidays = [(9, date(2026, 10, 4), date(2026, 10, 6))]
+    before = [dict(r) for r in state.shifts]
+    own = client.get("/api/me/shifts?from=2026-10-01&to=2026-11-30", headers=auth("staff")).get_json()["shifts"]
+    assert [(s["date"], s["holiday_approved"]) for s in own] == [("2026-10-03", False), ("2026-10-04", True), ("2026-11-02", False)]
+    overview = client.get("/api/staff/shifts?from=2026-10-01&to=2026-10-31", headers=auth("manager")).get_json()["staff"]
+    flags = {p["id"]: [s["holiday_approved"] for s in p["shifts"]] for p in overview}
+    assert flags[9] == [False, True] and flags[5] == [False]  # another user's shift is never flagged
+    assert state.shifts == before

@@ -13,7 +13,8 @@ WITH application_tables AS (
           'report_history', 'forecast_runs', 'forecast_run_days',
           'active_forecast_run', 'service_actual_covers',
           'service_actual_corrections', 'in_app_notifications', 'staff_chat_actions',
-          'staff_profiles', 'staff_documents', 'staff_shifts'
+          'staff_profiles', 'staff_documents', 'staff_shifts',
+          'holiday_requests'
       )
 ), snapshot AS (
     SELECT jsonb_agg(jsonb_build_object(

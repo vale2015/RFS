@@ -15,6 +15,7 @@ from sqlalchemy import text
 
 from app.db.dbcon import SessionLocal
 from app.services import staff_audit_events as events
+from app.services.holiday_service import approved_holiday_ranges, on_holiday
 from app.services.permission_service import VIEW_OWN_PAYSLIPS, VIEW_OWN_SHIFTS, VIEW_STAFF_PAYSLIPS, VIEW_STAFF_SHIFTS
 from app.services.staff_profile_service import _audit_event, _authorize
 from app.services.staff_service import StaffConflict, StaffNotFound
@@ -234,11 +235,13 @@ def staff_shifts_overview(date_from, date_to, actor_id):
         shifts = db.execute(text("""SELECT user_id,shift_date,start_time,end_time,hours FROM public.staff_shifts
             WHERE shift_date>=:first AND shift_date<=:last ORDER BY user_id,shift_date,start_time"""),
                             {"first": first, "last": last}).mappings().all()
+        holidays = approved_holiday_ranges(db, first, last)  # #88: flag only; shift rows are unchanged
         by_user = {}
         for row in shifts:
             by_user.setdefault(row["user_id"], []).append(
                 {"date": row["shift_date"].isoformat(), "start": _hhmm(row["start_time"]),
-                 "end": _hhmm(row["end_time"]), "hours": _fmt(Decimal(row["hours"]))})
+                 "end": _hhmm(row["end_time"]), "hours": _fmt(Decimal(row["hours"])),
+                 "holiday_approved": on_holiday(holidays.get(row["user_id"], ()), row["shift_date"])})
         staff = []
         for person in people:
             pay = _pay(dict(person))
@@ -268,7 +271,9 @@ def own_shifts(date_from, date_to, actor_id):
         rows = db.execute(text("""SELECT shift_date,start_time,end_time,hours FROM public.staff_shifts
             WHERE user_id=:id AND shift_date>=:first AND shift_date<=:last ORDER BY shift_date,start_time"""),
                           {"id": actor_id, "first": first, "last": last}).mappings().all()
+        holidays = approved_holiday_ranges(db, first, last, actor_id).get(actor_id, ())  # #88: flag only
         shifts = [{"date": row["shift_date"].isoformat(), "start": _hhmm(row["start_time"]), "end": _hhmm(row["end_time"]),
-                   "hours": _fmt(Decimal(row["hours"])), "job_role": person["role_name"]} for row in rows]
+                   "hours": _fmt(Decimal(row["hours"])), "job_role": person["role_name"],
+                   "holiday_approved": on_holiday(holidays, row["shift_date"])} for row in rows]
         total = sum((Decimal(s["hours"]) for s in shifts), Decimal("0.00"))
         return {"from": first.isoformat(), "to": last.isoformat(), "shifts": shifts, "total_hours": _fmt(total)}

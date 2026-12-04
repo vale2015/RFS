@@ -14,6 +14,7 @@ from app.api.staffing_rules_route import staffing_rules_bp
 from app.api.report_route import reports_bp
 from app.api.staff_route import staff_bp
 from app.api.me_route import me_bp
+from app.api.holiday_route import holiday_bp
 from app.api.notification_route import notification_bp
 from app.middleware.auth_middleware import require_authenticated_request
 from app.utils.request_validation import (
@@ -22,7 +23,7 @@ from app.utils.request_validation import (
     length_required_response,
     request_too_large_response,
 )
-from app.services.permission_service import has_permission,VIEW_DASHBOARD,MANAGE_BOOKINGS,VIEW_FORECASTS,VIEW_REPORTS,MANAGE_STAFFING_RULES,MANAGE_STAFF_ACCOUNTS
+from app.services.permission_service import has_permission,VIEW_DASHBOARD,MANAGE_BOOKINGS,VIEW_FORECASTS,VIEW_REPORTS,MANAGE_STAFFING_RULES,MANAGE_STAFF_ACCOUNTS,DECIDE_HOLIDAY_REQUESTS
 
 
 # Blueprints containing private restaurant data.
@@ -35,6 +36,7 @@ PROTECTED_BLUEPRINTS = {
     reports_bp.name,
     staff_bp.name,
     notification_bp.name,
+    holiday_bp.name,  # #88: Management decisions
     me_bp.name,  # #84: own data; permission is checked per view, not per blueprint
 }
 
@@ -46,6 +48,7 @@ BLUEPRINT_PERMISSIONS = {
     reports_bp.name: VIEW_REPORTS,
     staffing_rules_bp.name: MANAGE_STAFFING_RULES,
     staff_bp.name: MANAGE_STAFF_ACCOUNTS,
+    holiday_bp.name: DECIDE_HOLIDAY_REQUESTS,
 }
 
 
@@ -216,6 +219,7 @@ def create_app():
     app.register_blueprint(reports_bp, url_prefix="/api/reports")
     app.register_blueprint(staff_bp, url_prefix="/api/staff")
     app.register_blueprint(me_bp, url_prefix="/api/me")
+    app.register_blueprint(holiday_bp, url_prefix="/api/holiday-requests")
     app.register_blueprint(notification_bp, url_prefix="/api/notifications")
 
     return app

@@ -18,6 +18,12 @@ STAFF_DOCUMENT_SUPERSEDED = "staff_document_superseded"
 STAFF_DOCUMENT_DELETED = "staff_document_deleted"
 STAFF_PAYSLIP_VIEWED = "staff_payslip_viewed"  # #84: Management downloading another person's payslip
 
+# #88: holiday requests. Metadata holds the request id, dates and days only; the note and reject reason stay in the table.
+HOLIDAY_REQUESTED = "holiday_requested"
+HOLIDAY_CANCELLED = "holiday_cancelled"
+HOLIDAY_APPROVED = "holiday_approved"
+HOLIDAY_REJECTED = "holiday_rejected"
+
 DOCUMENT_TYPES = ("passport", "right_to_work", "tax_number", "employment_contract", "cv")
 DOCUMENT_CONTENT_TYPES = ("application/pdf", "image/jpeg", "image/png")
 AUDIT_SOURCES = ("chat",)  # #85: a payslip view or download started from the chatbot
@@ -78,6 +84,21 @@ def _bounded_int(minimum, maximum):
 
 _DOC_TYPE = _choice(DOCUMENT_TYPES)
 
+
+def _iso_date(value):
+    if not isinstance(value, str) or not re.fullmatch(r"20\d{2}-\d{2}-\d{2}", value):
+        raise ValueError("Audit date must be YYYY-MM-DD.")
+    return value
+
+
+def _half_days(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0.5 <= value <= 25 or value * 2 != int(value * 2):
+        raise ValueError("Audit days must be a half-day count from 0.5 to 25.")
+    return value
+
+
+_HOLIDAY_KEYS = {"request_id": _bounded_int(1, 2**53), "start_date": _iso_date, "end_date": _iso_date, "days": _half_days}
+
 # action -> (required keys, optional keys); every key maps to a validator.
 AUDIT_EVENT_SCHEMA = {
     STAFF_PROFILE_CREATED: ({"fields": _field_names}, {"chat_action_id": _uuid}),
@@ -97,6 +118,10 @@ AUDIT_EVENT_SCHEMA = {
         {"document_id": _uuid, "doc_type": _DOC_TYPE,
          "reason": _choice(DOCUMENT_DELETE_REASONS)},
         {"chat_action_id": _uuid}),
+    HOLIDAY_REQUESTED: (dict(_HOLIDAY_KEYS), {}),
+    HOLIDAY_CANCELLED: (dict(_HOLIDAY_KEYS), {}),
+    HOLIDAY_APPROVED: (dict(_HOLIDAY_KEYS), {}),
+    HOLIDAY_REJECTED: (dict(_HOLIDAY_KEYS), {}),
     STAFF_PAYSLIP_VIEWED: ({"month": _month}, {"mode": _choice(VIEW_MODES), "source": _choice(AUDIT_SOURCES)}),
 }
 STAFF_AUDIT_ACTIONS = frozenset(AUDIT_EVENT_SCHEMA)
