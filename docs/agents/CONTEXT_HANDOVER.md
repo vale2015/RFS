@@ -1,5 +1,14 @@
 # RFS current handover
 
+## 2026-12-04 checkpoint: #88 P5 released; Verify release, live checks partly done
+
+- Git main `a12b07d` (merge `f307f09`); both Vercel production builds READY for `a12b07d`; no migration since `5fc3f90`.
+- PM choice: ship the minor P4a/P4b routing gaps as follow-up #95 (Open, Could, QUICK; Trello READY).
+- PM live checks (screenshots): Staff request counted 7 days with Monday excluded; Management bell notified; reject with reason shown to requester; allowance rounding correct.
+- Still to check (PM): approve; requester bell notification; Staff Shifts "Holidays approved" label; chatbot "can i book holidys?" opens the form; third login without decide rights sees no To decide tab. Then PM acceptance for Done.
+- Observations: Test Manager earns 0 days (no `staff_profiles.start_date` in demo data); My requests / To decide tabs may lack an active-state style.
+- Tracker #88 Verify release; Trello #88 IN REVIEW (backlog handoff run this session).
+
 ## 2026-12-04 checkpoint: #88 P3 and P4 reviewed; P5 release next (fresh session)
 
 - **Merged at PM request (4 December):** main `f307f09` (feature commits `952d064`, `a29f61e`; no migration). Both Vercel production builds were BUILDING/QUEUED at handover; the next session must confirm READY (this docs commit triggers a newer build). No live signed-in check yet. Earlier: no Supabase or Vercel change since `5fc3f90`.
