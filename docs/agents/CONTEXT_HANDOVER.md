@@ -1,5 +1,21 @@
 # RFS current handover
 
+## 2026-12-04 checkpoint: #88 P3 and P4 reviewed; P5 release next (fresh session)
+
+- Branch `feat/88-holiday-frontend` (from main `3359333`). ALL #88 frontend and chatbot work is UNCOMMITTED in the working tree; do not discard it. Nothing pushed; no Supabase or Vercel change since `5fc3f90`.
+- Reviewed PASS: P3a page and form, P3b To decide tab, bell links, Staff Shifts label; P4a holiday_request, holiday_status, holiday_other (third cycle, PM-approved); P4b holiday_pending. Latest checks: lint 0 errors, test:unit 112, test:components 222, test:routes 127, build pass. Backend unchanged (1023 tests at P2).
+- PM decisions today: 9 (label on Staff Shifts only; own view is #93), 10-11 (first-person rule; booking words open the form), 12 (overlap warning is #94). #93 and #94 Open, STANDARD, Trello cards in READY.
+- Open PM choice: ship the minor P4a/P4b routing follow-ups (see tracker #88) as follow-ups or fix first.
+- P5 steps: (1) PM follow-up choice; (2) show the PM the full diff summary; (3) commit on the branch, merge to main with PM approval (no migration in this batch); (4) verify remote commit and both Vercel builds; (5) live checks with the three demo logins: Staff request, Management bell, approve and reject with reason, requester notification, Staff Shifts label, chatbot "can i book holidys?" opens the form; (6) backlog handoff (tracker #88 to Verify release or Done after PM acceptance, Trello, comment).
+
+## 2026-12-04 checkpoint: #88 P3 reviewed; P4a blocked after two fix cycles
+
+- Branch `feat/88-holiday-frontend` (from main `3359333`), all work uncommitted in the working tree: P3a page and form, P3b To decide tab, bell links, Staff Shifts label (both RFS-FE-REVIEW PASS), P4a chatbot intents (BLOCKED). Nothing pushed; no Supabase or Vercel change.
+- PM decisions today: 9 (label on Staff Shifts only; own view moved to new #93 weekly rota, READY, STANDARD, Trello card created with labels).
+- P4a: RFS-BOT-REVIEW attempt 2 FAIL on (1) staffing questions with holiday words getting the holiday refusal and (2) named-person questions returning the sender's own status or opening the form. Stop rule reached; PM decision needed. Reviewer harness in scratchpad (not durable).
+- Coordinator suggestion for attempt 3: holiday intents fire only for first-person (I, my, me) or bare requests; anything naming another person or the staff goes to existing routes or holiday_other.
+- Remaining after P4a: P4b `holiday_pending` (Management), P5 release (show PM the diff, merge approval, live checks with three demo logins, backlog handoff).
+
 ## 2026-12-04 checkpoint: #88 database and backend reviewed; frontend next
 
 - PM rule (4 December, now in CLAUDE.md): split big tasks into small steps, each in a fresh context, time-limited. Stop any local server a reviewer starts.

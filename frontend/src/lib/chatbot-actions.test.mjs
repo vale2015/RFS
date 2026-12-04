@@ -92,3 +92,24 @@ test("pay replies are recognised for the notice", () => {
   assert.equal(isPayReply({ source: "my_shifts" }), false);
   assert.equal(isPayReply({ source: "documents_redirect", actions: [{ type: "link" }] }), false);
 });
+
+test("holiday prompts and the Holiday Requests link need request_holiday", () => {
+  const withHoliday = (user) => ({ ...user, permissions: [...user.permissions, P.REQUEST_HOLIDAY] });
+  for (const user of [staff, supervisor, manager]) {
+    assert.ok(suggestionsFor(withHoliday(user)).includes("Request a holiday"));
+    assert.ok(suggestionsFor(withHoliday(user)).includes("My holiday requests"));
+    assert.ok(!suggestionsFor(user).includes("Request a holiday"));
+    assert.equal(safeAction({ type: "link", href: "/dashboard/holiday-requests" }, withHoliday(user)).label, "Open Holiday Requests");
+    assert.equal(safeAction({ type: "link", href: "/dashboard/holiday-requests" }, user), null);
+  }
+});
+
+// #88 P4b: deep links to the To decide tab need Management and decide_holiday_requests; the label is built from the id.
+test("pending holiday deep links are allowed only for Management who may decide", () => {
+  const decider = { ...manager, permissions: [...manager.permissions, P.DECIDE_HOLIDAY_REQUESTS] };
+  const link = (href) => ({ type: "link", label: "Anything", href });
+  assert.deepEqual(safeAction(link("/dashboard/holiday-requests?tab=decide&request=41"), decider), { kind: "link", href: "/dashboard/holiday-requests?tab=decide&request=41", label: "Review request #41" });
+  assert.equal(safeAction(link("/dashboard/holiday-requests?tab=decide"), decider).label, "Open requests to decide");
+  for (const user of [staff, supervisor, manager, { ...staff, permissions: [...staff.permissions, P.DECIDE_HOLIDAY_REQUESTS] }]) assert.equal(safeAction(link("/dashboard/holiday-requests?tab=decide&request=41"), user), null);
+  for (const href of ["/dashboard/holiday-requests?tab=decide&request=0", "/dashboard/holiday-requests?tab=decide&request=4a", "/dashboard/holiday-requests?tab=decide&request=1&x=2", "https://evil.example/dashboard/holiday-requests?tab=decide"]) assert.equal(safeAction(link(href), decider), null, href);
+});

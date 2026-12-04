@@ -24,7 +24,7 @@ export function validChatbotContext(value) {
   return { last_report_date: date || null, last_report_days: days || 7, last_report_id: id || null, ...(value.staff_draft === true ? { staff_draft: true } : {}) };
 }
 
-export function classifyChatbotMessage(message, context = null, { now = new Date() } = {}) {
+export function classifyChatbotMessage(message, context = null, { now = new Date(), decideHoliday = false } = {}) {
   const text = typeof message === "string" ? message.trim() : "";
   if (!text || text.length > 500) return { error: "Enter a message of up to 500 characters." };
   if (/^(?:(?:please\s+)?(?:start|begin|open|create)\s+(?:a\s+)?(?:brand\s+)?new\s+chat|new\s+chat|(?:clear|reset)\s+(?:this\s+|the\s+|my\s+)?(?:chat|conversation))(?:\s+please)?[.!?]?$/i.test(text)) {
@@ -33,7 +33,7 @@ export function classifyChatbotMessage(message, context = null, { now = new Date
   const lower = text.toLowerCase();
   // #85: documents, pay and shift vocabulary routes first so "staff hours in November" is not taken as account management.
   // The result is only a label with parameters; the route decides whether the user's role may use it.
-  const selfService = classifySelfService(text, now);
+  const selfService = classifySelfService(text, now, { decideHoliday });
   if (selfService) return selfService;
   const staff = staffCommand(text);
   if (staff) return { intent: "staff", ...(staff.kind === "edit" && staff.query ? { search: staff.query } : {}) };

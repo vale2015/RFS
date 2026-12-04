@@ -4,6 +4,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 const INBOX_URL = "/api/backend/notifications/";
 
+// Holiday events deep-link into the Holiday Requests page; other events stay plain text.
+export function notificationHref(item) {
+  const id = Number.parseInt(item?.source_id, 10);
+  if (item?.event_type === "holiday_requested" && id > 0) return `/dashboard/holiday-requests?tab=decide&request=${id}`;
+  if (item?.event_type === "holiday_decided") return "/dashboard/holiday-requests";
+  return null;
+}
+
 export default function NotificationBell({ userId }) {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState([]);
@@ -89,7 +97,7 @@ export default function NotificationBell({ userId }) {
       {!loading && !error && items.length === 0 && <p className="notification-state">No notifications yet. Saved reports will appear here.</p>}
       {!loading && items.length > 0 && <ul className="notification-list">
         {items.map((item) => <li key={item.id} className={item.read_at ? "is-read" : "is-unread"}>
-          <strong>{item.title}</strong>
+          {notificationHref(item) ? <a href={notificationHref(item)} onClick={() => setOpen(false)}><strong>{item.title}</strong></a> : <strong>{item.title}</strong>}
           <p>{item.body}</p>
           <time dateTime={item.created_at}>{new Date(item.created_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}</time>
           {!item.read_at && <button type="button" disabled={busyId === item.id} onClick={() => markRead(item.id)}>{busyId === item.id ? "Updating…" : "Mark as read"}</button>}

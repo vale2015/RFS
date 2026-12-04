@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { classifyChatbotMessage } from "./chatbot-read.mjs";
-import { answerShiftQuestion, buildSelfServiceIntent, intentAllowed, INTENT_RULES, OWN_DATA_INTENTS, parsePeriod, runSelfService } from "./chatbot-self-service.mjs";
+import { PERMISSIONS } from "./permissions.js";
+import { answerShiftQuestion, buildSelfServiceIntent, helpText, holidayStatusText, intentAllowed, INTENT_RULES, OWN_DATA_INTENTS, parsePeriod, runSelfService } from "./chatbot-self-service.mjs";
 import { classifyWithCloudflare, taskSignals } from "./chatbot-model.mjs";
 
 const NOW = new Date("2026-12-02T12:00:00Z"); // a Wednesday
@@ -22,7 +23,7 @@ test("role-by-intent matrix: own intents for every role, Management intents for 
     assert.equal(intentAllowed(USERS.staff, intent), false, `staff ${intent}`);
     assert.equal(intentAllowed(USERS.supervisor, intent), false, `supervisor ${intent}`);
   }
-  assert.deepEqual([...OWN_DATA_INTENTS].sort(), [...OWN].sort());
+  assert.deepEqual([...OWN_DATA_INTENTS].sort(), [...OWN, "holiday_request", "holiday_status", "holiday_other"].sort());
   for (const name of Object.keys(INTENT_RULES)) assert.ok(INTENT_RULES[name].permission, name);
   // unmapped intent, missing permission and malformed users are refused
   assert.equal(intentAllowed(USERS.manager, "delete_everything"), false);
@@ -360,7 +361,7 @@ test("#91 named missing-documents requests route to the Management intent and ne
   // own requests are unchanged
   for (const prompt of ["do I need to send more documents", "which documents am I missing", "are my documents complete?"]) assert.equal(classifyChatbotMessage(prompt, null, { now: NOW }).intent, "missing_documents", prompt);
   // a model label never yields own data when another person is named
-  for (const label of OWN_DATA_INTENTS) {
+  for (const label of OWN_DATA_INTENTS.filter((name) => !name.startsWith("holiday_"))) { // holiday intents carry no person and read only the session user's own route
     const built = buildSelfServiceIntent(label, "does Alex Example need more documents", NOW);
     assert.ok(!OWN_DATA_INTENTS.includes(built.intent), `${label} -> ${built.intent}`);
   }
@@ -511,4 +512,74 @@ test("#91 unified name check: question words are never names and descriptors bef
   for (const prompt of ["Is my colleague missing documents", "missing documents for my colleague", "missing documents for the waiter", "Is my supervisor missing documents", "missing documents for the manager"]) {
     for (const routed of both(prompt)) assert.deepEqual([routed.intent, routed.query], ["staff_missing_documents", ""], prompt);
   }
+});
+
+// #88 P4a: holiday intents are own-data intents for every role with request_holiday, and denied without it.
+test("holiday intents require request_holiday for every role and are own-data", () => {
+  for (const role of Object.keys(USERS)) {
+    const withPermission = { ...USERS[role], permissions: [...USERS[role].permissions, "request_holiday"] };
+    for (const intent of ["holiday_request", "holiday_status", "holiday_other"]) {
+      assert.equal(intentAllowed(withPermission, intent), true, `${role} ${intent}`);
+      assert.equal(intentAllowed(USERS[role], intent), false, `${role} without permission ${intent}`);
+      assert.equal(INTENT_RULES[intent].ownData, true);
+    }
+  }
+  assert.ok(helpTextMentionsHoliday());
+});
+function helpTextMentionsHoliday() { return ["staff", "supervisor", "manager"].every((role) => /holiday/.test(helpText({ role }))); }
+
+test("holiday status template shows own requests, statuses, reasons and allowance, and skips malformed rows", () => {
+  const text = holidayStatusText({ allowance: { year: 2026, earned: "20.5", approved: 5, pending: 0, remaining: 15.5 }, requests: [
+    { start_date: "2026-12-23", end_date: "2026-12-24", days: 2, status: "rejected", decision_reason: "No cover", note: "n" },
+    { start_date: "bad", end_date: "2026-12-24", days: 2, status: "approved" },
+    { start_date: "2026-12-01", end_date: "2026-12-01", days: 1, status: "weird" },
+  ] });
+  assert.match(text, /2026-12-23 to 2026-12-24 \(2 days\): Rejected\. Reason: No cover/);
+  assert.doesNotMatch(text, /bad|weird|\bn\b/);
+  assert.match(text, /20\.5 days earned to date/);
+  assert.equal(holidayStatusText({}), "");
+  assert.match(holidayStatusText({ requests: [] }), /no holiday requests yet/);
+});
+
+test("holiday_other gives a fixed own-data-only refusal with no backend call and no form", async () => {
+  let called = 0;
+  const result = await runSelfService({ intent: "holiday_other" }, async () => { called += 1; return { body: {} }; });
+  assert.equal(called, 0);
+  assert.equal(result.body.holiday_form, undefined);
+  assert.match(result.body.text, /only help with your own holiday/);
+});
+
+test("holiday intents run without a person or id; the form intent makes no backend call", async () => {
+  const calls = [];
+  const result = await runSelfService({ intent: "holiday_request" }, async (target) => { calls.push(target); return { body: {} }; });
+  assert.equal(result.body.holiday_form, true);
+  assert.deepEqual(calls, []);
+  const status = await runSelfService({ intent: "holiday_status" }, async (target) => { calls.push(target); return { body: { requests: [], allowance: null } }; });
+  assert.deepEqual(calls, [{ path: "/me/holiday-requests", method: "GET" }]);
+  assert.match(status.body.text, /no holiday requests/);
+  const down = await runSelfService({ intent: "holiday_status" }, async () => ({ error: "boom", status: 502 }));
+  assert.equal(down.status, 502);
+});
+
+// #88 P4b: holiday_pending is Management-only, read-only and a fixed template.
+test("holiday_pending requires Management and decide_holiday_requests", () => {
+  const P = PERMISSIONS;
+  assert.equal(intentAllowed({ role: "manager", permissions: [P.DECIDE_HOLIDAY_REQUESTS] }, "holiday_pending"), true);
+  assert.equal(intentAllowed({ role: "manager", permissions: [P.REQUEST_HOLIDAY] }, "holiday_pending"), false);
+  assert.equal(intentAllowed({ role: "supervisor", permissions: [P.DECIDE_HOLIDAY_REQUESTS] }, "holiday_pending"), false);
+  assert.equal(intentAllowed({ role: "staff", permissions: [P.DECIDE_HOLIDAY_REQUESTS] }, "holiday_pending"), false);
+  assert.match(helpText({ role: "manager" }), /pending holiday requests/);
+});
+test("holiday_pending reply: fixed template, validated fields, caps and links", async () => {
+  const rows = Array.from({ length: 5 }, (_, i) => ({ id: i + 1, status: "pending", full_name: `Person ${i}`, start_date: "2026-12-01", end_date: "2026-12-03", days: 3, note: "SECRET" }));
+  const calls = [];
+  const out = await runSelfService({ intent: "holiday_pending" }, async (target) => { calls.push(target); return { body: { requests: [...rows, { id: "x", status: "pending" }, { id: 9, status: "approved", start_date: "2026-12-01", end_date: "2026-12-01", days: 1 }] } }; });
+  assert.deepEqual(calls, [{ path: "/holiday-requests?status=pending", method: "GET" }]);
+  assert.match(out.body.text, /Person 0: 2026-12-01 to 2026-12-03 \(3 days\)/);
+  assert.match(out.body.text, /Showing the first 3 of 5/);
+  assert.doesNotMatch(out.body.text, /SECRET/);
+  assert.deepEqual(out.body.actions.map((a) => a.href), ["/dashboard/holiday-requests?tab=decide&request=1", "/dashboard/holiday-requests?tab=decide&request=2", "/dashboard/holiday-requests?tab=decide&request=3", "/dashboard/holiday-requests?tab=decide"]);
+  const empty = await runSelfService({ intent: "holiday_pending" }, async () => ({ body: { requests: [] } }));
+  assert.match(empty.body.text, /No holiday requests are waiting/);
+  assert.equal((await runSelfService({ intent: "holiday_pending" }, async () => ({ body: {} }))).status, 503);
 });

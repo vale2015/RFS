@@ -10,11 +10,16 @@ export const PAY_DEMO_NOTICE = "Demonstration payslip, not a legal document.";
 export const LINK_TARGETS = Object.freeze({
   "/dashboard/personal-documents": { label: "Open Personal Documents", permission: PERMISSIONS.VIEW_OWN_DOCUMENTS },
   "/dashboard/payslips": { label: "Open Payslips", permission: PERMISSIONS.VIEW_OWN_PAYSLIPS },
+  "/dashboard/holiday-requests": { label: "Open Holiday Requests", permission: PERMISSIONS.REQUEST_HOLIDAY },
 });
 
 const MONTH = String.raw`(20\d{2}-(?:0[1-9]|1[0-2]))`;
 const OWN_PDF = new RegExp(`^/me/payslips/${MONTH}\\.pdf$`);
 const STAFF_PDF = new RegExp(`^/staff/([1-9]\\d{0,8})/payslips/${MONTH}\\.pdf(\\?source=chat)?$`);
+
+// #88 P4b: one deep link per pending request, to the To decide tab. The id is the only variable part and the label is built
+// here from it, never taken from the reply.
+const DECIDE_LINK = /^\/dashboard\/holiday-requests\?tab=decide(?:&request=([1-9]\d{0,8}))?$/;
 
 const has = (user, permission) => Boolean(user?.permissions?.includes(permission));
 
@@ -22,6 +27,8 @@ const has = (user, permission) => Boolean(user?.permissions?.includes(permission
 export function safeAction(action, user) {
   if (!action || typeof action !== "object" || Array.isArray(action) || !user) return null;
   if (action.type === "link") {
+    const decide = typeof action.href === "string" ? DECIDE_LINK.exec(action.href) : null;
+    if (decide) return user.role === ROLES.MANAGER && has(user, PERMISSIONS.DECIDE_HOLIDAY_REQUESTS) ? { kind: "link", href: action.href, label: decide[1] ? `Review request #${decide[1]}` : "Open requests to decide" } : null;
     const target = typeof action.href === "string" && Object.hasOwn(LINK_TARGETS, action.href) ? LINK_TARGETS[action.href] : null;
     if (!target || !has(user, target.permission)) return null;
     return { kind: "link", href: action.href, label: target.label };
@@ -65,6 +72,7 @@ export function suggestionsFor(user) {
   if (has(user, PERMISSIONS.VIEW_OWN_PAYSLIPS)) out.push("Show my payslips");
   if (has(user, PERMISSIONS.VIEW_OWN_SHIFTS)) out.push("My shifts this week");
   if (has(user, PERMISSIONS.VIEW_OWN_DOCUMENTS)) out.push("Are my documents complete?");
+  if (has(user, PERMISSIONS.REQUEST_HOLIDAY)) out.push("Request a holiday", "My holiday requests");
   if (manager && has(user, PERMISSIONS.VIEW_STAFF_SHIFTS)) out.push("Staff shifts this week");
   return out;
 }

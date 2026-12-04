@@ -31,3 +31,18 @@ test("bell offers retry when the inbox fails", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent("Unavailable");
   expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
 });
+
+test("holiday notifications link to the Holiday Requests page; others do not", async () => {
+  const items = [
+    { ...notification, id: 41, event_type: "holiday_requested", source_id: 9, title: "New holiday request", body: "Ana asked for time off." },
+    { ...notification, id: 42, event_type: "holiday_decided", source_id: 9, title: "Holiday decided", body: "Approved." },
+    notification,
+  ];
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ notifications: items, unread_count: 3 }) }));
+  const user = userEvent.setup();
+  render(<NotificationBell userId={7} />);
+  await user.click(await screen.findByRole("button", { name: "Notifications, 3 unread" }));
+  expect(await screen.findByRole("link", { name: "New holiday request" })).toHaveAttribute("href", "/dashboard/holiday-requests?tab=decide&request=9");
+  expect(screen.getByRole("link", { name: "Holiday decided" })).toHaveAttribute("href", "/dashboard/holiday-requests");
+  expect(screen.queryByRole("link", { name: "Management report saved" })).not.toBeInTheDocument();
+});

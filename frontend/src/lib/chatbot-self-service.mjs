@@ -11,6 +11,7 @@ export const DEMO_NOTICE = "Demonstration payslip, not a legal document.";
 const DOCUMENTS_PATH = "/dashboard/personal-documents";
 
 const OWN = { ownData: true };
+const HOLIDAY_PATH = "/dashboard/holiday-requests";
 const MANAGER_ONLY = { managerOnly: true };
 // Intent to required permission. An intent that is not listed here is refused (default deny).
 export const INTENT_RULES = Object.freeze({
@@ -22,6 +23,10 @@ export const INTENT_RULES = Object.freeze({
   my_payslip_month: { permission: PERMISSIONS.VIEW_OWN_PAYSLIPS, ...OWN },
   my_payslip_pdf: { permission: PERMISSIONS.VIEW_OWN_PAYSLIPS, ...OWN },
   my_shifts: { permission: PERMISSIONS.VIEW_OWN_SHIFTS, ...OWN },
+  holiday_request: { permission: PERMISSIONS.REQUEST_HOLIDAY, ...OWN },
+  holiday_status: { permission: PERMISSIONS.REQUEST_HOLIDAY, ...OWN },
+  holiday_other: { permission: PERMISSIONS.REQUEST_HOLIDAY, ...OWN },
+  holiday_pending: { permission: PERMISSIONS.DECIDE_HOLIDAY_REQUESTS, ...MANAGER_ONLY },
   staff_documents: { permission: PERMISSIONS.MANAGE_STAFF_DOCUMENTS, ...MANAGER_ONLY },
   staff_missing_documents: { permission: PERMISSIONS.MANAGE_STAFF_DOCUMENTS, ...MANAGER_ONLY },
   staff_payslips: { permission: PERMISSIONS.VIEW_STAFF_PAYSLIPS, ...MANAGER_ONLY },
@@ -39,7 +44,7 @@ export const INTENT_RULES = Object.freeze({
   staff: { permission: PERMISSIONS.MANAGE_STAFF_ACCOUNTS, ...MANAGER_ONLY },
 });
 
-export const SELF_SERVICE_INTENTS = Object.freeze(Object.keys(INTENT_RULES).filter((name) => INTENT_RULES[name].ownData || ["staff_documents", "staff_missing_documents", "staff_payslips", "staff_shifts_overview", "staff_shifts_question"].includes(name)));
+export const SELF_SERVICE_INTENTS = Object.freeze(Object.keys(INTENT_RULES).filter((name) => INTENT_RULES[name].ownData || ["holiday_pending", "staff_documents", "staff_missing_documents", "staff_payslips", "staff_shifts_overview", "staff_shifts_question"].includes(name)));
 export const OWN_DATA_INTENTS = Object.freeze(Object.keys(INTENT_RULES).filter((name) => INTENT_RULES[name].ownData));
 
 export function intentAllowed(user, intent) {
@@ -50,8 +55,8 @@ export function intentAllowed(user, intent) {
 }
 
 export function helpText(user) {
-  const own = "I can show your payslips and hours for a month, send a payslip PDF, list your shifts, check which documents are missing, or point you to your documents.";
-  return user?.role === ROLES.MANAGER ? "I can generate a report for a date, find past reports, show staff accounts, show a staff member's payslips or the staff shifts overview. What would you like?" : own;
+  const own = "I can show your payslips and hours for a month, send a payslip PDF, list your shifts, check which documents are missing, point you to your documents, or help with holiday requests: ask to book a holiday or for the status of your requests.";
+  return user?.role === ROLES.MANAGER ? "I can generate a report for a date, find past reports, show staff accounts, show a staff member's payslips or the staff shifts overview, list pending holiday requests to decide, or help with your own holiday requests (book one or check their status). What would you like?" : own;
 }
 
 // ---------------------------------------------------------------- dates
@@ -333,8 +338,99 @@ export function buildSelfServiceIntent(name, text, now = new Date()) {
   }
 }
 
+// ---------------------------------------------------------------- holiday vocabulary (#88 P4a)
+// Misspellings (holidy, holidys, hoilday, holliday) are caught by an edit distance of 1 from the canonical words.
+const HOLIDAY_WORDS = ["holiday", "holidays", "vacation", "vacations"];
+function editDistance(a, b) {
+  const rows = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 0; j <= b.length; j += 1) rows[0][j] = j;
+  for (let i = 1; i <= a.length; i += 1) {
+    for (let j = 1; j <= b.length; j += 1) {
+      rows[i][j] = Math.min(rows[i - 1][j] + 1, rows[i][j - 1] + 1, rows[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) rows[i][j] = Math.min(rows[i][j], rows[i - 2][j - 2] + 1);
+    }
+  }
+  return rows[a.length][b.length];
+}
+const HOLIDAY_PHRASE = /\b(?:annual|paid|unpaid)\s+leave\b|\btime\s*off\b|\bdays?\s+off\b|\b(?:request|book|take|apply\s+for|ask\s+for|need|want)\s+(?:some\s+|a\s+)?leave\b|\b(?:my|a)\s+leave(?:\s+request)?\b/;
+// "bank holiday", "public holiday" and holiday used as a modifier ("holiday menu", "Holiday Inn") are not leave requests.
+const HOLIDAY_COMPOUND_NEXT = new Set(["inn", "menu", "menus", "pay", "special", "specials", "opening", "closing", "hours", "season", "period", "party", "rota", "rate", "rates", "booking", "bookings", "forecast", "trading", "cover", "covers", "hire"]);
+function leaveHolidayWord(lower) {
+  const words = lower.match(/[a-z']+/g) || [];
+  return words.some((word, i) => {
+    if (word.length < 6 || !HOLIDAY_WORDS.some((target) => editDistance(word, target) <= 1)) return false;
+    return !["bank", "public"].includes(words[i - 1]) && !HOLIDAY_COMPOUND_NEXT.has(words[i + 1]);
+  });
+}
+export function mentionsHoliday(lower) {
+  return HOLIDAY_PHRASE.test(lower) || leaveHolidayWord(lower);
+}
+const HOLIDAY_STATUS_HARD = /\b(?:status|approved?|approval|rejected?|declined?|denied|pending|decisions?|decided|accepted|cancel\w*|allowance|balance|remaining|left|entitle\w*|how\s+(?:many|much)|(?:show|see|check|view|list|display)(?:\s+me)?(?:\s+(?:the|my))?|did\s+(?:management|my\s+manager|they)|say\s+yes)\b/;
+const HOLIDAY_REQUEST_VERB = /\b(?:book|booking|submit|make|send|new|apply|want|need|would\s+like|can\s+i|could\s+i|may\s+i|how\s+do\s+i|take|ask\s+for|request\s+(?:a|some)|requesting)\b/;
+const HOLIDAY_STATUS_SOFT = /\bmy\s+(?:(?:holiday|leave|vacation|time\s*off)\s+)?requests?\b/;
+// #88 P4a (PM decisions 10-11): the sender's own data is only returned for a first-person request (I, my, me, mine)
+// or a bare request ("book holiday", "annual leave please"). Anything else about holidays names someone else or a group.
+const HOLIDAY_FIRST_PERSON = /\b(?:i|my|me|mine|myself|i'm|i've|i'd|i'll)\b/;
+// Planning questions for Management ("enough staff for the holiday") keep their normal routes.
+const HOLIDAY_PLANNING = /\b(?:reports?|forecasts?|bookings|reservations?|staff|staffing|staffed|understaffed|enough|required|requirement|cover|covered|rotas?|capacity)\b/;
+const BARE_WORDS = new Set(("what is of please thanks thank hi hello can could would you like to book booking request requests requesting submit make send new apply for ask take need want some a an the annual paid unpaid leave time off day days "
+  + "form status show see check view list display cancel allowance balance remaining left approved rejected pending in on from until next this week weekend month year christmas easter summer winter and or how many much do have "
+  + "one two three four five six seven eight nine ten twelve fourteen").split(" "));
+const isHolidayWord = (word) => word.length >= 6 && HOLIDAY_WORDS.some((target) => editDistance(word, target) <= 1);
+const isBareWord = (word) => BARE_WORDS.has(word) || isHolidayWord(word) || isTimeWord(word);
+function bareHolidayRequest(lower) {
+  const words = lower.match(/[\p{L}\p{N}']+/gu) || [];
+  return words.length > 0 && words.every(isBareWord);
+}
+const HOLIDAY_OTHER_WORDS = /\b(?:who|everyone|everybody|someone|somebody|colleagues?|co-?workers?|team|employees?|his|her|their|him|them|he|she)\b/;
+const HOLIDAY_NOT_NAME = new Set(["christmas", "easter", "new", "summer", "winter", "spring", "autumn", "bank", "public", "i", "me", "my", "you", "your", "we", "management", "manager", "holiday", "leave", "the", "a", "an"]);
+const isNotName = (word) => HOLIDAY_NOT_NAME.has(word.toLowerCase()) || isTimeWord(word);
+// A first-person sentence can still ask about someone else ("can I see holiday status for Jordan").
+function holidayNamesOther(text, lower) {
+  const stripped = lower.replace(/\b(what|that|it|here|there|who|how|where|let|he|she)['’]s\b/g, "$1");
+  if (HOLIDAY_OTHER_WORDS.test(stripped) || /\b\p{L}+['’]s\b/u.test(stripped)) return true;
+  for (const found of text.matchAll(/\b(?:[Ii]s|[Ww]as|[Hh]as|[Dd]oes|[Dd]id|[Ww]ill|[Aa]re|[Cc]an|[Cc]ould|for|of)\s+(\p{Lu}[\p{L}'-]+)/gu)) {
+    if (!isNotName(found[1])) return true;
+  }
+  return [...lower.matchAll(/\b(?:for|of)\s+(\p{L}+)/gu)].some((found) => !isBareWord(found[1]) && !HOLIDAY_FIRST_PERSON.test(found[1]));
+}
+// A booking verb (not the noun "requests") with leave words opens the form even beside shift or paid words.
+const HOLIDAY_BOOKING = /\b(?:book|booking|take|apply\s+for|ask\s+for|requesting|request\s+(?:a|some|paid|annual|unpaid|time|holiday|leave|days?))\b/;
+// Returns holiday_status, holiday_request, holiday_other (a fixed own-data-only refusal) or null (not a holiday question).
+function classifyHoliday(text, lower) {
+  if (HOLIDAY_PLANNING.test(lower)) return null;
+  const own = HOLIDAY_FIRST_PERSON.test(lower);
+  const bare = bareHolidayRequest(lower);
+  const booking = HOLIDAY_BOOKING.test(lower) && !HOLIDAY_STATUS_HARD.test(lower);
+  if ((SHIFT.test(lower) || PAY.test(lower)) && !(booking && (own || bare))) return null;
+  if (!own && !bare) return { intent: "holiday_other" };
+  if (holidayNamesOther(text, lower)) return { intent: "holiday_other" };
+  if (booking) return { intent: "holiday_request" };
+  if (HOLIDAY_STATUS_HARD.test(lower)) return { intent: "holiday_status" };
+  if (HOLIDAY_REQUEST_VERB.test(lower)) return { intent: "holiday_request" };
+  return { intent: HOLIDAY_STATUS_SOFT.test(lower) ? "holiday_status" : "holiday_request" };
+}
+
+// #88 P4b: Management asks which holiday requests wait for a decision. Only used when the caller holds
+// DECIDE_HOLIDAY_REQUESTS; for everyone else the P4a routes above apply unchanged. A named person, a pronoun or a
+// first-person word ("my holiday status") never routes here, and planning words keep their normal routes.
+const LEAVE_REQUESTS = /\bleave\s+requests?\b/;
+const HOLIDAY_PENDING_SIGNAL = /\b(?:pending|waiting|awaiting|outstanding|unanswered|undecided|unapproved|to\s+(?:approve|decide|review|action)|for\s+approval|(?:need|needs|needing)\s+(?:my\s+)?(?:approval|approving|a\s+decision|deciding|review)|(?:not\s+yet|yet\s+to\s+be)\s+(?:approved|decided))\b/;
+const HOLIDAY_WHO_ASKED = /\bwho\s+(?:has\s+|have\s+|is\s+)?(?:asked|requested|applied|asking|wants?|wanted)\b/;
+const HOLIDAY_GROUP_WORDS = /\b(?:who|anyone|anybody|everyone|everybody|someone|somebody|colleagues?|co-?workers?|team|employees?|staff)\b/g;
+export function isHolidayPendingRequest(text, lower = String(text || "").toLowerCase()) {
+  if (HOLIDAY_PLANNING.test(lower)) return false;
+  if (!mentionsHoliday(lower) && !LEAVE_REQUESTS.test(lower)) return false;
+  if (!HOLIDAY_PENDING_SIGNAL.test(lower) && !HOLIDAY_WHO_ASKED.test(lower)) return false;
+  // "needs my approval" is about the decider, not the sender's own request.
+  const withoutDecider = lower.replace(/\bmy\s+(?:approval|decision|attention|review)\b/g, " ");
+  if (HOLIDAY_FIRST_PERSON.test(withoutDecider)) return false;
+  const anonymousText = String(text).replace(HOLIDAY_GROUP_WORDS, " ");
+  return !holidayNamesOther(anonymousText, anonymousText.toLowerCase());
+}
+
 // Deterministic routing of the self-service vocabulary. Returns null when the text is not about documents, pay or shifts.
-export function classifySelfService(text, now = new Date()) {
+export function classifySelfService(text, now = new Date(), { decideHoliday = false } = {}) {
   const lower = text.toLowerCase();
   // Account edit commands ("change Alex salary") belong to staff management exactly as before #85.
   if (ACCOUNT_VERB.test(lower) && staffCommand(text)) return null;
@@ -345,6 +441,12 @@ export function classifySelfService(text, now = new Date()) {
     if (/\b(?:what|which)\s+(?:documents\s+|docs\s+)?(?:am\s+i|do\s+i\s+still)\s+(?:missing|need)\b/.test(lower)) return { intent: "missing_documents" };
     // No first-person word means the question is about someone else (or nobody known): never the sender's own list.
     if (isMissingDocsQuestion(lower) && (!firstPersonDocs(lower) || person.other || /\b(?:if|whether|is|does|has|are|do)\s+(?:she|he|they|it)\b/.test(lower))) return buildSelfServiceIntent("staff_missing_documents", text, now);
+  }
+  // Holiday vocabulary keeps the pay, shift, report, forecast and staffing routes unless it is a booking request.
+  if (!ACCOUNT_VERB.test(lower) && decideHoliday && isHolidayPendingRequest(text, lower)) return { intent: "holiday_pending" };
+  if (!ACCOUNT_VERB.test(lower) && mentionsHoliday(lower)) {
+    const holiday = classifyHoliday(text, lower);
+    if (holiday) return holiday;
   }
   if (PAY.test(lower)) {
     if (person.other) return buildSelfServiceIntent("staff_payslips", text, now);
@@ -435,6 +537,47 @@ function overviewReply(payload, period) {
   return `Staff shifts for ${period.label || `${period.from} to ${period.to}`}:\n${rows.slice(0, 15).map((person) => `• ${personLine(person)}: ${person.total_hours} hours`).join("\n")}${rows.length > 15 ? `\nShowing the first 15 of ${rows.length}.` : ""}`;
 }
 
+// #88 P4a: fixed template for the user's own holiday requests. Only validated fields are shown; the free-text note is never
+// included and nothing here is sent to the AI model. Returns "" when the payload is not the expected shape.
+const HOLIDAY_STATUS = { pending: "Pending", approved: "Approved", rejected: "Rejected", cancelled: "Cancelled" };
+const isoDay = (value) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+const dayCount = (value) => (Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) < 1000 ? `${Number(value)}` : null);
+const REASON_TEXT = (value) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, 200) : "");
+export function holidayStatusText(payload) {
+  if (!payload || !Array.isArray(payload.requests)) return "";
+  const rows = payload.requests.filter((item) => isoDay(item?.start_date) && isoDay(item?.end_date) && Object.hasOwn(HOLIDAY_STATUS, item?.status) && dayCount(item?.days) != null);
+  const lines = rows.slice(0, 8).map((item) => {
+    const dates = item.start_date === item.end_date ? item.start_date : `${item.start_date} to ${item.end_date}`;
+    const reason = item.status === "rejected" && REASON_TEXT(item.decision_reason) ? ` Reason: ${REASON_TEXT(item.decision_reason)}` : "";
+    return `• ${dates} (${dayCount(item.days)} days): ${HOLIDAY_STATUS[item.status]}.${reason}`;
+  });
+  const allowance = payload.allowance;
+  const figures = allowance && [allowance.earned, allowance.approved, allowance.pending, allowance.remaining].every((value) => dayCount(value) != null)
+    ? `Allowance ${Number(allowance.year) || ""}: ${dayCount(allowance.earned)} days earned to date, ${dayCount(allowance.approved)} approved, ${dayCount(allowance.pending)} pending, ${dayCount(allowance.remaining)} remaining.`.replace("Allowance :", "Allowance:")
+    : "";
+  const head = lines.length ? `Your holiday requests:\n${lines.join("\n")}${rows.length > lines.length ? `\nShowing the first ${lines.length} of ${rows.length}.` : ""}` : "You have no holiday requests yet.";
+  return [head, figures, "You can send or cancel a request on the Holiday Requests page."].filter(Boolean).join("\n");
+}
+
+// #88 P4b: fixed template for the requests waiting for a Management decision: name, dates and days only (no note, no
+// allowance). Returns null when the payload is not the expected shape.
+const MAX_PENDING_SHOWN = 3;
+export function pendingHolidayReply(payload) {
+  if (!payload || !Array.isArray(payload.requests)) return null;
+  const rows = payload.requests.filter((item) => Number.isInteger(item?.id) && item.id > 0 && item.id < 1e9 && item.status === "pending" && isoDay(item.start_date) && isoDay(item.end_date) && dayCount(item.days) != null);
+  if (!rows.length) return { text: "No holiday requests are waiting for a decision.", actions: [linkAction("Open requests to decide", `${HOLIDAY_PATH}?tab=decide`)] };
+  const shown = rows.slice(0, MAX_PENDING_SHOWN);
+  const lines = shown.map((item) => {
+    const dates = item.start_date === item.end_date ? item.start_date : `${item.start_date} to ${item.end_date}`;
+    return `• ${SAFE_TEXT(item.full_name) || "Unnamed"}: ${dates} (${dayCount(item.days)} days)`;
+  });
+  const more = rows.length > shown.length ? `\nShowing the first ${shown.length} of ${rows.length}.` : "";
+  const text = `Holiday requests waiting for a decision:\n${lines.join("\n")}${more}\nOpen a request to approve or reject it. I can't decide requests in chat.`;
+  const actions = shown.map((item) => linkAction(`Review request #${item.id}`, `${HOLIDAY_PATH}?tab=decide&request=${item.id}`));
+  if (rows.length > shown.length) actions.push(linkAction("Open requests to decide", `${HOLIDAY_PATH}?tab=decide`));
+  return { text, actions };
+}
+
 // call(target) performs the protected backend request with the user's own session and resolves {body} or {error,status}.
 export async function runSelfService(intent, call) {
   const failed = (result) => ({ status: result.status || 503, body: { error: result.error || "That request is unavailable right now." } });
@@ -492,6 +635,27 @@ export async function runSelfService(intent, call) {
         const lines = shifts.map((shift) => `• ${shift.date}: ${shift.start}–${shift.end} (${shift.hours} hours)`);
         const text = shifts.length ? `Your shifts for ${intent.label || `${intent.from} to ${intent.to}`}:\n${lines.join("\n")}${result.body.shifts.length > shifts.length ? `\nShowing the first ${shifts.length} of ${result.body.shifts.length}.` : ""}\nTotal: ${result.body.total_hours} hours.` : `You have no shifts for ${intent.label || `${intent.from} to ${intent.to}`}.`;
         return { body: { text, source: intent.intent } };
+      }
+      case "holiday_other":
+        // Own data only: no lookup, no backend call and nobody is named in the reply.
+        return { body: { text: "I can only help with your own holiday requests. I can't look up or share holiday details for other people. Ask me to book a holiday or for the status of your own requests.", source: intent.intent } };
+      case "holiday_request":
+        // The form is rendered by the client and submits straight to the holiday service; nothing is read or sent here.
+        return { body: { text: "Fill in the holiday request form below, then send it. Your dates and note go straight to the holiday service and never to the assistant. Management decides, and you will be notified.", source: intent.intent, holiday_form: true, actions: [linkAction("Open Holiday Requests", HOLIDAY_PATH)] } };
+      case "holiday_status": {
+        const result = await call({ path: "/me/holiday-requests", method: "GET" });
+        if (result.error) return failed(result);
+        const text = holidayStatusText(result.body);
+        if (!text) return unavailable("Your holiday requests");
+        return { body: { text, source: intent.intent, actions: [linkAction("Open Holiday Requests", HOLIDAY_PATH)] } };
+      }
+      case "holiday_pending": {
+        // Read only: the chatbot never approves or rejects. The server hides the requester's own requests and enforces the permission.
+        const result = await call({ path: "/holiday-requests?status=pending", method: "GET" });
+        if (result.error) return failed(result);
+        const pending = pendingHolidayReply(result.body);
+        if (!pending) return unavailable("The pending holiday requests");
+        return { body: { text: pending.text, source: intent.intent, actions: pending.actions } };
       }
       case "staff_payslips": {
         if (!intent.query) return { body: { text: "Which staff member? Give their name, for example “show Alex Example's payslips”.", source: intent.intent } };

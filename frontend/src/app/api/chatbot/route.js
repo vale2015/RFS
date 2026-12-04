@@ -65,7 +65,8 @@ export async function POST(request) {
     return reply({ text: SENSITIVE_INPUT_REPLY, category: SENSITIVE_INPUT_CATEGORY, workspace: "staff" }, 200);
   }
 
-  let intent = classifyChatbotMessage(body.message, context);
+  // #88 P4b: pending-holiday phrasing routes to the Management list only for a user who may decide; others keep their P4a routes.
+  let intent = classifyChatbotMessage(body.message, context, { decideHoliday: intentAllowed(access, "holiday_pending") });
   if (intent.error) return reply({ error: intent.error }, 400);
   // #85 default deny: the intent must be allowed for this user's role and permissions before anything else happens.
   // A refusal makes no backend call and names no other person.

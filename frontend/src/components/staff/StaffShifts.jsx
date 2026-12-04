@@ -63,7 +63,7 @@ export default function StaffShifts({ api = defaultApi, initialPeriod }) {
       {person.shifts.length === 0 ? <p>No shifts in this period.</p> : <div className="staff-table-scroll"><table className="staff-table">
         <caption className="sr-only">Shifts for {person.name}</caption>
         <thead><tr><th scope="col">Date</th><th scope="col">Start</th><th scope="col">End</th><th scope="col">Hours</th></tr></thead>
-        <tbody>{person.shifts.map((shift) => <tr key={`${shift.date}-${shift.start}`}><th scope="row">{day(shift.date)}</th><td>{shift.start}</td><td>{shift.end}</td><td>{shift.hours}</td></tr>)}</tbody>
+        <tbody>{person.shifts.map((shift) => <tr key={`${shift.date}-${shift.start}`}><th scope="row">{day(shift.date)}</th><td>{shift.start}</td><td>{shift.end}</td><td>{shift.hours}{shift.holiday_approved && <> <strong className="holiday-approved-label">Holidays approved</strong></>}</td></tr>)}</tbody>
       </table></div>}
     </article>)}
   </section>;

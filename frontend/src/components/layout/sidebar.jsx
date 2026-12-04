@@ -120,7 +120,7 @@ function SidebarContent({ today }) {
 
   // The main dashboard displays a monthly summary.
   const isDashboardPage = pathname === "/dashboard";
-  const isAccountPage = ["/dashboard/staff", "/dashboard/profile", "/dashboard/settings", "/dashboard/staffing-rules", "/dashboard/personal-documents", "/dashboard/payslips", "/dashboard/staff-shifts"].includes(pathname);
+  const isAccountPage = ["/dashboard/staff", "/dashboard/profile", "/dashboard/settings", "/dashboard/staffing-rules", "/dashboard/personal-documents", "/dashboard/payslips", "/dashboard/holiday-requests", "/dashboard/staff-shifts"].includes(pathname);
   const isReportHistoryPage = pathname.startsWith("/dashboard/reports/history");
   const isDateIndependentPage = isDashboardPage || isAccountPage || isReportHistoryPage || pathname === "/dashboard/forecast-accuracy";
 
@@ -231,7 +231,7 @@ function SidebarContent({ today }) {
    * single-day pages.
    */
   const withDate = (href) => {
-    if (["/dashboard","/dashboard/forecast-accuracy","/dashboard/staff","/dashboard/profile","/dashboard/settings","/dashboard/staffing-rules","/dashboard/personal-documents","/dashboard/payslips","/dashboard/staff-shifts","/dashboard/reports/history"].includes(href)) {
+    if (["/dashboard","/dashboard/forecast-accuracy","/dashboard/staff","/dashboard/profile","/dashboard/settings","/dashboard/staffing-rules","/dashboard/personal-documents","/dashboard/payslips","/dashboard/holiday-requests","/dashboard/staff-shifts","/dashboard/reports/history"].includes(href)) {
       return href;
     }
 
@@ -302,6 +302,12 @@ function SidebarContent({ today }) {
         icon: "payslips",
         href: "/dashboard/payslips",
         permission: PERMISSIONS.VIEW_OWN_PAYSLIPS,
+      },
+      {
+        label: "Holiday Requests",
+        icon: "holiday",
+        href: "/dashboard/holiday-requests",
+        permission: PERMISSIONS.REQUEST_HOLIDAY,
       },
       {
         label: "Staff Shifts",

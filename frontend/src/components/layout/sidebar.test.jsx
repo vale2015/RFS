@@ -104,3 +104,13 @@ test("a user without the own-data permissions sees none of the new links", () =>
   render(<Sidebar today="2026-11-05" />);
   for (const name of ["Personal Documents", "Payslips", "Staff Shifts"]) expect(screen.queryByRole("link", { name })).not.toBeInTheDocument();
 });
+
+test("Holiday Requests link is shown by the request_holiday permission for any role", () => {
+  useSession.mockReturnValue({ user: { id: 9, role: "staff", permissions: [PERMISSIONS.VIEW_OWN_PROFILE, PERMISSIONS.REQUEST_HOLIDAY] } });
+  const { unmount } = render(<Sidebar today="2026-11-05" />);
+  expect(screen.getByRole("link", { name: "Holiday Requests" })).toHaveAttribute("href", "/dashboard/holiday-requests");
+  unmount();
+  useSession.mockReturnValue({ user: { id: 9, role: "staff", permissions: [PERMISSIONS.VIEW_OWN_PROFILE] } });
+  render(<Sidebar today="2026-11-05" />);
+  expect(screen.queryByRole("link", { name: "Holiday Requests" })).not.toBeInTheDocument();
+});

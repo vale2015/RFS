@@ -515,3 +515,106 @@ test("a model label of missing_documents is never answered with the sender's own
   expect(fetch.mock.calls.some(([url]) => String(url).includes("/me/documents"))).toBe(false);
   expect(body.text).not.toContain("Still needed");
 });
+
+// ---- #88 P4a: holiday intents for every role with request_holiday
+const withHoliday = (user) => ({ ...user, permissions: [...user.permissions, "request_holiday"] });
+const HOLIDAY_DATA = { allowance: { year: 2026, earned: 20.5, approved: 5, pending: 2, remaining: 13.5 }, requests: [
+  { id: 1, start_date: "2026-12-23", end_date: "2026-12-27", days: 5, status: "rejected", note: "PRIVATE NOTE", decision_reason: "Short staffed that week." },
+  { id: 2, start_date: "2026-11-03", end_date: "2026-11-03", days: 1, status: "approved", note: null, decision_reason: null },
+] };
+
+test.each([["staff", STAFF], ["supervisor", SUPERVISOR], ["manager", MANAGER]])("%s: a holiday request opens the in-chat form with no backend, model or holiday data call", async (_role, user) => {
+  cloudflareModelAvailable.mockReturnValue(true);
+  asUser(withHoliday(user));
+  const body = await (await POST(message("can i book holidys?"))).json();
+  expect(body.holiday_form).toBe(true);
+  expect(body.source).toBe("holiday_request");
+  expect(body.actions).toEqual([{ type: "link", label: "Open Holiday Requests", href: "/dashboard/holiday-requests" }]);
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(classifyWithCloudflare).not.toHaveBeenCalled();
+});
+
+test.each([["staff", STAFF], ["supervisor", SUPERVISOR], ["manager", MANAGER]])("%s: holiday status reads only /me/holiday-requests and uses a fixed template", async (_role, user) => {
+  cloudflareModelAvailable.mockReturnValue(true);
+  asUser(withHoliday(user));
+  fetch.mockResolvedValueOnce(ok(HOLIDAY_DATA));
+  const body = await (await POST(message("was my leave approved?"))).json();
+  expect(body.source).toBe("holiday_status");
+  expect(body.text).toContain("2026-12-23 to 2026-12-27 (5 days): Rejected. Reason: Short staffed that week.");
+  expect(body.text).toContain("2026-11-03 (1 days): Approved.");
+  expect(body.text).toContain("Allowance 2026: 20.5 days earned to date, 5 approved, 2 pending, 13.5 remaining.");
+  expect(body.text).not.toContain("PRIVATE NOTE");
+  expect(body.actions[0].href).toBe("/dashboard/holiday-requests");
+  expect(backendCalls().map((call) => call[0])).toEqual([`${backendUrl}/me/holiday-requests`]);
+  expect(classifyWithCloudflare).not.toHaveBeenCalled();
+});
+
+test("holiday intents are refused without request_holiday and for other people, with no backend call", async () => {
+  for (const [user, text] of [[STAFF, "can i book holidys?"], [STAFF, "status of my holiday"], [withHoliday(STAFF), "who is on holiday next week?"], [withHoliday(STAFF), "holiday status for Sam"], [withHoliday(STAFF), "is Alex on holiday"], [withHoliday(STAFF), "is she on holiday"], [withHoliday(STAFF), "is Alex holiday approved"]]) {
+    fetch.mockClear();
+    asUser(user);
+    const body = await (await POST(message(text))).json();
+    expect(body.holiday_form).toBeUndefined();
+    expect(JSON.stringify(body)).not.toContain("Open Holiday Requests");
+    expect(fetch).toHaveBeenCalledTimes(1);
+  }
+});
+
+test("holiday status failures and malformed data give a safe unavailable message", async () => {
+  asUser(withHoliday(STAFF));
+  fetch.mockResolvedValueOnce(ok({ error: { message: "x" } }, 500));
+  const failed = await POST(message("status of my holiday"));
+  expect(failed.status).toBe(500);
+  asUser(withHoliday(STAFF));
+  fetch.mockResolvedValueOnce(ok({ nonsense: true }));
+  const bad = await POST(message("status of my holiday"));
+  expect(bad.status).toBe(503);
+});
+
+// ---- #88 P4b: holiday_pending (Management with decide_holiday_requests only)
+const withDecide = (user) => ({ ...withHoliday(user), permissions: [...withHoliday(user).permissions, "decide_holiday_requests"] });
+const PENDING_DATA = { requests: [
+  { id: 41, user_id: 9, full_name: "Sam Synthetic", job_role: "Waiter", start_date: "2026-12-23", end_date: "2026-12-27", days: 5, status: "pending", note: "PRIVATE NOTE" },
+  { id: 42, user_id: 10, full_name: "Alex Example", start_date: "2026-12-30", end_date: "2026-12-30", days: 1, status: "pending", note: null },
+] };
+
+test.each(["pending holiday requests", "holidays to approve", "any leave requests waiting", "who asked for holiday"])("manager with decide permission: %s lists pending requests from a fixed template with deep links and no model call", async (text) => {
+  cloudflareModelAvailable.mockReturnValue(true);
+  asUser(withDecide(MANAGER));
+  fetch.mockResolvedValueOnce(ok(PENDING_DATA));
+  const body = await (await POST(message(text))).json();
+  expect(body.source).toBe("holiday_pending");
+  expect(body.text).toContain("• Sam Synthetic: 2026-12-23 to 2026-12-27 (5 days)");
+  expect(body.text).toContain("• Alex Example: 2026-12-30 (1 days)");
+  expect(body.text).not.toContain("PRIVATE NOTE");
+  expect(body.actions).toEqual([
+    { type: "link", label: "Review request #41", href: "/dashboard/holiday-requests?tab=decide&request=41" },
+    { type: "link", label: "Review request #42", href: "/dashboard/holiday-requests?tab=decide&request=42" },
+  ]);
+  expect(backendCalls().map((call) => [call[0], call[1].method])).toEqual([[`${backendUrl}/holiday-requests?status=pending`, "GET"]]);
+  expect(classifyWithCloudflare).not.toHaveBeenCalled();
+});
+
+test("holiday_pending empty state and failures are safe", async () => {
+  asUser(withDecide(MANAGER));
+  fetch.mockResolvedValueOnce(ok({ requests: [] }));
+  const empty = await (await POST(message("pending holiday requests"))).json();
+  expect(empty.text).toBe("No holiday requests are waiting for a decision.");
+  asUser(withDecide(MANAGER));
+  fetch.mockResolvedValueOnce(ok({ error: { message: "x" } }, 403));
+  expect((await POST(message("pending holiday requests"))).status).toBe(403);
+  asUser(withDecide(MANAGER));
+  fetch.mockResolvedValueOnce(ok({ nonsense: true }));
+  expect((await POST(message("pending holiday requests"))).status).toBe(503);
+});
+
+test.each([["staff", STAFF], ["supervisor", SUPERVISOR], ["manager without decide permission", MANAGER]])("%s: pending holiday phrasing never reads other people's requests", async (_role, user) => {
+  for (const text of ["pending holiday requests", "holidays to approve", "any leave requests waiting", "who asked for holiday"]) {
+    fetch.mockClear();
+    asUser(withHoliday(user));
+    const body = await (await POST(message(text))).json();
+    expect(body.source).not.toBe("holiday_pending");
+    expect(JSON.stringify(body)).not.toContain("tab=decide");
+    expect(backendCalls().every((call) => String(call[0]) !== `${backendUrl}/holiday-requests?status=pending`)).toBe(true);
+  }
+});
