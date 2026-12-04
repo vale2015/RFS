@@ -1,8 +1,8 @@
 # RFS current handover
 
-## 2026-12-04 checkpoint: #91 Verify release
+## 2026-12-04 checkpoint: #91 Done
 
-- #91 is in Verify release and needs PM acceptance. It adds a chatbot answer for Management on a named person's missing documents, with a Personal Documents link that preselects the person through ?staff=<id>.
+- #91 is Done (PM accepted 4 December after a browser check of the preselect link). It adds a chatbot answer for Management on a named person's missing documents, with a Personal Documents link that preselects the person through ?staff=<id>.
 - Delivery:
   - Main is at 657ea60; the feature commit is 9a4cd8c. There is no migration.
   - Both Vercel production builds succeeded.
@@ -13,7 +13,7 @@
   - two-word job titles such as head chef;
   - a "my colleague asked" follow-on clause.
   - Each of these makes the chatbot ask which staff member is meant.
-- Trello card #91 is in IN REVIEW.
+- Trello card #91 is in DONE.
 - Not ours:
   - docs/README.md and the untracked docs/agents/RUNTIME_BENCHMARK_* files come from another session and remain uncommitted.
 - Open (READY): #88, #90 and #89.
