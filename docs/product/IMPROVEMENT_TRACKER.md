@@ -27,7 +27,7 @@ Status key: **Done** = acceptance criteria verified; **Verify release** = implem
 
 **PM priority override — 19 November 2026:** chatbot completion takes precedence over all other project work. Execute #65 → #66 → #67 sequentially to unblock parent #54 and shared foundation #55. Only necessary chatbot safety/release dependencies interrupt this queue. On 20 November, #65/#66/#67 and parents #54/#55 completed their accepted scope; preserve chatbot safety gates for future changes. See [ordered blocker plan](../chatbot/CHATBOT_BLOCKER_RESOLUTION.md).
 
-- **Done:** 1–2, 7–8, 17, 20–21, 25–26, 29, 54–56, 62, 65–67, 69–70, 72, 73, 76, 78–81, 84–87, 91–92.
+- **Done:** 1–2, 7–8, 17, 20–21, 25–26, 29, 44, 54–56, 62, 65–67, 69–70, 72, 73, 76, 78–81, 84–87, 91–92.
 - **Partial:** 3–4, 22, 39, 52, 58–61, 63–64, 68, 71.
 - **Verify release:** 57.
 - **Deferred:** 5.
@@ -134,7 +134,7 @@ Priority is separate from implementation status. This provisional, **value-first
 - [ ] **41. Add continuous integration — Open.** Run lint, tests, builds, migration checks, and security checks on each change.
 - [ ] **42. Make deployment configuration reproducible — Open.** Version safe Vercel configuration and environment templates; document secrets and promotion steps.
 - [ ] **43. Add deployment smoke tests — Open.** Check health, auth, representative API calls, and report download after each deployment.
-- [ ] **44. Align deployment regions — Open.** Measure cross-region latency and place frontend, backend, and database appropriately. 2026-12-04: measured iad1 functions against eu-central-1 Supabase; delivered under #92 P1. 2026-12-04: P1 of #92 released; both Vercel projects now run in fra1 (live header checked); awaiting PM acceptance.
+- [x] **44. Align deployment regions — Done.** Measure cross-region latency and place frontend, backend, and database appropriately. 2026-12-04: measured iad1 functions against eu-central-1 Supabase; delivered under #92 P1. 2026-12-04: P1 of #92 released; both Vercel projects now run in fra1 (live header checked). Supabase stays in eu-central-1, so frontend, backend and database share one region; live timings recorded under #92. 2026-12-04 PM accepted.
 - [ ] **45. Create a safe rollback strategy — Open.** Define app rollback, backward-compatible migrations, database backup/restore, and model rollback procedures.
 
 ## Phase 9 — Observability and reliability
