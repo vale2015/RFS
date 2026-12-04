@@ -26,6 +26,13 @@ export default function PersonalDocuments({ ownApi = ownDocumentsApi, managerApi
   const api = isManager && selected ? managerApi : ownApi;
   const targetId = isManager && selected ? Number(selected) : null;
 
+  // #91: the chatbot links here with ?staff=<id> so Management lands on that person; the backend still checks access.
+  useEffect(() => {
+    if (!isManager) return;
+    const id = new URLSearchParams(window.location.search).get("staff");
+    if (/^[1-9]\d{0,8}$/.test(id || "")) setSelected(id);
+  }, [isManager]);
+
   useEffect(() => {
     let active = true;
     setLoading(true); setError(""); setRowError({}); setDocuments([]); setViewing(null);

@@ -23,6 +23,7 @@ export const INTENT_RULES = Object.freeze({
   my_payslip_pdf: { permission: PERMISSIONS.VIEW_OWN_PAYSLIPS, ...OWN },
   my_shifts: { permission: PERMISSIONS.VIEW_OWN_SHIFTS, ...OWN },
   staff_documents: { permission: PERMISSIONS.MANAGE_STAFF_DOCUMENTS, ...MANAGER_ONLY },
+  staff_missing_documents: { permission: PERMISSIONS.MANAGE_STAFF_DOCUMENTS, ...MANAGER_ONLY },
   staff_payslips: { permission: PERMISSIONS.VIEW_STAFF_PAYSLIPS, ...MANAGER_ONLY },
   staff_shifts_overview: { permission: PERMISSIONS.VIEW_STAFF_SHIFTS, ...MANAGER_ONLY },
   staff_shifts_question: { permission: PERMISSIONS.VIEW_STAFF_SHIFTS, ...MANAGER_ONLY },
@@ -38,7 +39,7 @@ export const INTENT_RULES = Object.freeze({
   staff: { permission: PERMISSIONS.MANAGE_STAFF_ACCOUNTS, ...MANAGER_ONLY },
 });
 
-export const SELF_SERVICE_INTENTS = Object.freeze(Object.keys(INTENT_RULES).filter((name) => INTENT_RULES[name].ownData || ["staff_documents", "staff_payslips", "staff_shifts_overview", "staff_shifts_question"].includes(name)));
+export const SELF_SERVICE_INTENTS = Object.freeze(Object.keys(INTENT_RULES).filter((name) => INTENT_RULES[name].ownData || ["staff_documents", "staff_missing_documents", "staff_payslips", "staff_shifts_overview", "staff_shifts_question"].includes(name)));
 export const OWN_DATA_INTENTS = Object.freeze(Object.keys(INTENT_RULES).filter((name) => INTENT_RULES[name].ownData));
 
 export function intentAllowed(user, intent) {
@@ -142,6 +143,9 @@ const SHIFT = /\b(?:shifts?|hours|working|worked)\b/;
 const DOC = /\b(?:documents?|docs|passport|right\s+to\s+work|tax\s+(?:number|document)|contract|cv)\b/;
 const ACCOUNT_VERB = /^(?:(?:please|kindly|can you|could you)\s+)*(?:register|add|invite|edit|update|change|suspend|deactivate|reactivate|activate|reset)\b/;
 const FIRST_PERSON = /\b(?:my|mine|i|i'm|i've|myself)\b/;
+// For documents questions "me" ("missing documents for me") is also the sender.
+// Only "for me" / "for myself" (or I, my, mine) means the sender; "me" after a request verb ("show me", "tell me") does not.
+const FIRST_PERSON_DOCS = /\b(?:my|mine|i|i'm|i've)\b|\bfor\s+(?:me|myself)\b/;
 const GROUP = /\b(?:everyone|everybody|all\s+(?:staff|employees|of\s+them)|the\s+team|team\s+members?|colleagues?|co-?workers?|employees?|someone\s+else|somebody\s+else|another\s+(?:person|employee|member)|other\s+(?:staff|people|employees)|staff\s+members?|staff)\b/;
 const OTHER_REFERENCE = /\b(?:his|her|their|theirs)\s+(?:pay\s?slips?|shifts?|hours|pay|wages?|salary|documents?|passport)\b|\b(?:user|employee|staff|account|id)\s*#?\s*\d+\b|\b(?:someone|somebody)\b/;
 const POSSESSIVE = /([\p{L}][\p{L}.'-]*(?:\s+[\p{L}][\p{L}.'-]*){0,2})['’]s\s+(?:pay\s?slips?|pay|shifts?|hours|documents?|passport|wages?|salary|earnings?)/iu;
@@ -151,18 +155,38 @@ const NAME_STOP = new Set(["show", "me", "what", "whats", "what's", "is", "are",
 // Closed-class words (pronouns, auxiliaries, question words) can never be part of a name, wherever they sit.
 const NON_NAME = new Set(["i", "i'm", "i've", "i'd", "i'll", "me", "my", "mine", "myself", "we", "us", "our", "you", "your", "am", "is", "are", "was", "were", "be", "been", "do", "does", "did", "can", "could", "will", "would", "shall", "should", "may", "might", "must", "have", "has", "had", "what", "whats", "what's", "when", "where", "who", "whom", "whose", "why", "which", "how", "if", "and", "or", "the", "a", "an", "of", "for", "to", "in", "on", "at", "by", "with", "any", "some", "more", "much", "many", "need", "thanks", "thank", "please"]);
 const DOMAIN_WORD = new Set(["upcoming", "weekly", "monthly", "daily", "yearly", "overtime", "total", "average", "payslip", "payslips", "pay", "hours", "hour", "shift", "shifts", "document", "documents", "doc", "docs", "wage", "wages", "salary", "route", "rota", "schedule"]);
-const isEdgeWord = (word) => { const lower = word.toLowerCase().replace(/[.,!?]+$/, ""); return NAME_STOP.has(lower) || NON_NAME.has(lower) || DOMAIN_WORD.has(lower) || isTimeWord(word); };
+// Filler adverbs ("still", "yet") are never part of a name; first-person words bound a name candidate.
+const FILLER_WORD = new Set(["still", "yet", "already", "also", "ever", "really", "just"]);
+const FIRST_PERSON_WORD = new Set(["i", "i'm", "i've", "i'd", "i'll", "me", "my", "mine", "myself", "we", "us", "our"]);
+const bareWord = (word) => word.toLowerCase().replace(/[.,!?]+$/, "");
+// Question vocabulary of the documents-status phrases: never part of a name.
+const QUESTION_WORD = new Set(["missing", "outstanding", "incomplete", "complete", "completed", "lacking", "lack", "lacks", "required", "anything", "nothing", "everything", "something", "further"]);
+// One check for every name finder: noise words (stop, closed-class, filler, domain, request, question and time words) and
+// group or generic words (colleague, staff, waiter, team, pronouns ...) are never part of a person's name.
+const isNoiseWord = (word) => { const lower = bareWord(word); return NAME_STOP.has(lower) || NON_NAME.has(lower) || DOMAIN_WORD.has(lower) || FILLER_WORD.has(lower) || REQUEST_VERB.has(lower) || QUESTION_WORD.has(lower) || isTimeWord(word); };
+const isGroupWord = (word) => { const lower = bareWord(word); return GENERIC_WORD.has(lower) || NOT_A_NAME.has(lower); };
+const isNeverName = (word) => isNoiseWord(word) || isGroupWord(word);
+// A descriptor directly before a name ("my colleague Alex", "our waiter Sam", "staff member Sam") is only a prefix; a descriptor alone leaves nothing.
+const DESCRIPTOR = String.raw`(?:colleague|coworker|co-worker|employee|staff|member|waiter|chef|manager|supervisor|team)`;
+const DESCRIPTOR_LEAD = String.raw`(?:(?:my|our|your|the|a|an|this|that)\s+)?(?:${DESCRIPTOR}\s+)*`;
+const DESCRIPTOR_PREFIX = new RegExp(String.raw`^(?:(?:my|our|your|the|a|an|this|that)\s+)?(?:${DESCRIPTOR}\s+)*${DESCRIPTOR}(?:\s+|$)`, "i");
+// "my waiter" / "our manager" alone is a person other than the sender, so its "my" does not make a documents question own.
+const firstPersonDocs = (lower) => FIRST_PERSON_DOCS.test(lower.replace(new RegExp(String.raw`\b(?:my|our)\s+${DESCRIPTOR}\b`, "g"), " "));
+const dropDescriptor = (text) => String(text).trim().replace(DESCRIPTOR_PREFIX, "");
 
 function cleanName(raw, { trailing = false } = {}) {
   // Only the last sentence of the candidate can hold a name ("Thanks. Sam Smith" -> "Sam Smith").
-  const segment = String(raw || "").split(/[.!?]+\s+/).filter(Boolean).at(-1) || "";
+  const segment = dropDescriptor(String(raw || "").split(/[.!?]+\s+/).filter(Boolean).at(-1) || "");
   let words = segment.replace(/[.]+$/, "").split(/\s+/).filter(Boolean);
-  if (trailing) while (words.length && isEdgeWord(words.at(-1))) words.pop();
+  // A first-person word bounds the name: a trailing candidate ends before it, a leading one starts after it. Never strip past it.
+  const personal = words.map((word) => FIRST_PERSON_WORD.has(bareWord(word)));
+  if (personal.includes(true)) words = trailing ? words.slice(0, personal.indexOf(true)) : words.slice(personal.lastIndexOf(true) + 1);
+  if (trailing) while (words.length && isNoiseWord(words.at(-1))) words.pop();
   else words = words.slice(-2);
-  while (words.length && isEdgeWord(words[0])) words.shift();
+  while (words.length && isNoiseWord(words[0])) words.shift();
   if (trailing) words = words.slice(0, 3);
   const name = words.join(" ").trim();
-  if (words.some((word) => GENERIC_WORD.has(word.toLowerCase()) || NON_NAME.has(word.toLowerCase()) || DOMAIN_WORD.has(word.toLowerCase()) || isTimeWord(word))) return "";
+  if (words.some(isNeverName)) return "";
   return /^[\p{L}\p{M} .'-]{2,80}$/u.test(name) ? name : "";
 }
 const GENERIC_WORD = new Set(["colleague", "colleagues", "coworker", "coworkers", "co-worker", "user", "users", "employee", "employees", "staff", "member", "members", "person", "someone", "somebody", "everyone", "everybody", "team", "boss", "manager", "supervisor", "id", "else", "other", "another"]);
@@ -181,7 +205,7 @@ function otherPerson(text, lower) {
   const named = FOR_NAME.exec(text);
   if (named) {
     const name = cleanName(named[1], { trailing: true });
-    if (name && !/^(?:me|myself|us|you)$/i.test(name)) return { other: true, name };
+    if (name) return { other: true, name };
   }
   for (const before of text.matchAll(NAME_BEFORE_ALL)) {
     // Structural rule: one capitalised word that opens a sentence is a modifier ("Upcoming shifts", "Overtime hours"),
@@ -193,11 +217,64 @@ function otherPerson(text, lower) {
     const verb = /^(?:earn|worked|works|working|paid)/i.test(before[2]);
     if (opens && wordCount === 1 && !verb) continue;
     const name = cleanName(before[1]);
-    if (name && !isTimeWord(name) && !name.split(/\s+/).some(isTimeWord) && !/^(?:me|myself|us|you)$/i.test(name)) return { other: true, name };
+    if (name) return { other: true, name };
   }
   if (GROUP.test(lower) || OTHER_REFERENCE.test(lower)) return { other: true, name: "" };
   return { other: false, name: "" };
 }
+
+// #91: "missing documents for Alex", "does Alex need more documents", "what is Alex Example missing", "Alex's missing documents".
+// Returns the named person or "" when nobody is named (a first-person or group phrase never counts as a name).
+const PERSON = String.raw`(${DESCRIPTOR_LEAD}[\p{L}][\p{L}.'-]*(?:\s+[\p{L}][\p{L}.'-]*){0,2})`;
+const DOC_WORD = String.raw`(?:required\s+)?(?:documents?|docs)`;
+const UPLOAD_VERB = String.raw`(?:uploaded|upload|sent|send|provided|provide|submitted|submit)`;
+const NOT_UPLOADED = String.raw`(?:(?:has|have|did|does|do)\s+not|hasn['’]t|haven['’]t|didn['’]t|doesn['’]t|don['’]t|never)\s+(?:yet\s+)?${UPLOAD_VERB}\b`;
+const MISSING_DOCS_PATTERNS = [
+  // "tell me what Alex is missing" (no document word)
+  [new RegExp(String.raw`\b(?:what|which)\s+${PERSON}\s+(?:(?:is|has)\s+)?(?:still\s+)?(?:missing|lacking|lacks?)\b`, "iu"), true],
+  // "what documents Alex has not uploaded", "which documents has Alex not sent".
+  [new RegExp(String.raw`\b(?:what|which)(?:\s+${DOC_WORD})?\s+${PERSON}\s+${NOT_UPLOADED}`, "iu"), true],
+  [new RegExp(String.raw`\b(?:what|which)(?:\s+${DOC_WORD})?\s+(?:has|have|did|does|do)\s+${PERSON}\s+(?:not|never)\s+(?:yet\s+)?${UPLOAD_VERB}\b`, "iu"), true],
+  [new RegExp(String.raw`\b(?:missing|outstanding|incomplete|more|required)\s+${DOC_WORD}\s+(?:for|of|from)\s+${PERSON}`, "iu"), true],
+  [new RegExp(String.raw`\b(?:does|did|do|is|has)\s+${PERSON}\s+(?:still\s+)?(?:need|lack|have)s?\s+(?:to\s+\p{L}+\s+)?(?:more|any|other|further)\s+${DOC_WORD}\b`, "iu"), true],
+  [new RegExp(String.raw`\b(?:what|which)(?:\s+${DOC_WORD})?\s+(?:is|does|are|has)\s+${PERSON}\s+(?:still\s+)?(?:missing|need|lack)s?\b`, "iu"), true],
+  [new RegExp(String.raw`${PERSON}['’]s\s+(?:missing|outstanding|incomplete|required)\s+${DOC_WORD}`, "iu"), false],
+  // "Can I check if Alex is missing documents", "Is Alex missing documents? I need to know": the named person wins over "I".
+  [new RegExp(String.raw`\b(?:if|whether|is|does|has|are)\s+(${DESCRIPTOR_LEAD}[\p{L}][\p{L}.'-]*(?:\s+[\p{L}][\p{L}.'-]*){0,2}?)\s+(?:is\s+|has\s+)?(?:(?:still|yet)\s+)?missing\s+(?:any\s+|some\s+|more\s+)?${DOC_WORD}\b`, "iu"), true],
+];
+export function missingDocumentsName(text) {
+  for (const [pattern, trailing] of MISSING_DOCS_PATTERNS) {
+    const found = pattern.exec(String(text || ""));
+    const name = found ? cleanName(found[1], { trailing }) : "";
+    if (name) return name;
+  }
+  return "";
+}
+
+// #91 rework: a documents-status question without a first-person word is never an own request. The name (if any) is what is
+// left after the question vocabulary is removed; pronouns, common nouns and numbers are never names.
+const MISSING_Q = /\b(?:missing|incomplete|outstanding|complete|completed|lack(?:s|ing)?)\b|\bmore\s+(?:required\s+)?(?:documents|docs)\b|\b(?:still\s+)?needs?\s+(?:to\s+(?:send|upload|submit|provide)|(?:any\s+|more\s+|all\s+)?(?:documents|docs))\b|\b(?:have|has|got)\s+all\b/;
+const DOC_STRIP = new Set([...FILLER_WORD, "still", "yet", "any", "all", "is", "are", "was", "were", "has", "have", "had", "got", "get", "does", "do", "did", "need", "needs", "more", "to", "send", "upload", "submit", "provide", "document", "documents", "doc", "docs", "missing", "complete", "completed", "incomplete", "outstanding", "required", "for", "of", "from", "the", "a", "an", "what", "which", "whats", "what's", "there", "anything", "else", "other", "further", "lack", "lacks", "lacking", "check", "tell", "show", "me", "please", "can", "you", "if", "whether", "and", "or", "with", "on", "file", "in", "yet", "ever", "already", "now", "not", "no"]);
+const NOT_A_NAME = new Set(["she", "he", "they", "them", "him", "her", "it", "his", "their", "their's", "theirs", "hers", "its", "this", "that", "these", "those", "restaurant", "restaurants", "team", "teams", "staff", "member", "members", "employee", "employees", "person", "people", "someone", "somebody", "everyone", "everybody", "colleague", "colleagues", "coworker", "coworkers", "worker", "workers", "waiter", "waiters", "chef", "chefs", "manager", "managers", "supervisor", "supervisors", "user", "users", "account", "id", "shop", "store", "kitchen", "venue", "site", "branch", "business", "company", "everything", "something", "anyone", "anybody", "nobody"]);
+const REQUEST_VERB = new Set(["let", "know", "remind", "tell", "show", "check", "find", "see", "look", "give"]);
+export function missingDocumentsTarget(text) {
+  const direct = missingDocumentsName(text);
+  if (direct) return direct;
+  const tokens = String(text || "").replace(/['’]s\b/gi, "").replace(/[?!,;:]+/g, " ").replace(/\.(?=\s|$)/g, " ").split(/\s+/).filter(Boolean).filter((word) => !DOC_STRIP.has(word.toLowerCase()));
+  // Pronouns, groups, common nouns, digits and symbols make the phrase unresolvable; closed-class, filler, domain and request words are noise.
+  if (tokens.some((word) => isGroupWord(word) || /\d/.test(word) || !/^[\p{L}\p{M}.'-]+$/u.test(word))) return "";
+  let words = tokens.filter((word) => !isNoiseWord(word));
+  const capitalised = words.filter((word) => /^\p{Lu}/u.test(word));
+  if (capitalised.length && capitalised.length < words.length) words = capitalised;
+  if (!words.length || words.length > 3) return "";
+  const name = cleanName(words.join(" "), { trailing: true });
+  return name && name.split(/\s+/).length === words.length ? name : "";
+}
+const isMissingDocsQuestion = (lower) => DOC.test(lower) && MISSING_Q.test(lower);
+
+// An own-data intent that names or points at another person becomes the Management intent of the same subject, so it can
+// never be answered with the sender's own data (a Staff or Supervisor sender is then refused by the route's role check).
+const OWN_TO_OTHER = { documents_redirect: "staff_documents", missing_documents: "staff_documents", my_payslips: "staff_payslips", my_payslip_month: "staff_payslips", my_payslip_pdf: "staff_payslips", my_shifts: "staff_shifts_overview" };
 
 const QUESTION_TYPES = [
   ["fewest_hours", /\b(?:fewest|least|lowest|smallest|minimum)\b.*\bhours\b|\bhours\b.*\b(?:fewest|least|lowest)\b/],
@@ -215,7 +292,13 @@ export function questionType(lower) {
 export function buildSelfServiceIntent(name, text, now = new Date()) {
   const lower = String(text || "").toLowerCase();
   const person = otherPerson(text, lower);
+  const notOwnDocs = name === "missing_documents" && !firstPersonDocs(lower);
+  const docName = missingDocumentsName(text) || (name === "staff_missing_documents" || notOwnDocs ? missingDocumentsTarget(text) : "");
+  if (notOwnDocs || (Object.hasOwn(OWN_TO_OTHER, name) && (person.other || docName))) {
+    return buildSelfServiceIntent(name === "missing_documents" && (docName || notOwnDocs || person.other) ? "staff_missing_documents" : OWN_TO_OTHER[name], text, now);
+  }
   switch (name) {
+    case "staff_missing_documents": return { intent: name, query: docName || person.name || "" };
     case "documents_redirect": return { intent: name };
     case "staff_documents": return { intent: name };
     case "missing_documents": return { intent: name };
@@ -257,6 +340,12 @@ export function classifySelfService(text, now = new Date()) {
   if (ACCOUNT_VERB.test(lower) && staffCommand(text)) return null;
   const first = FIRST_PERSON.test(lower);
   const person = otherPerson(text, lower);
+  if (missingDocumentsName(text)) return buildSelfServiceIntent("staff_missing_documents", text, now);
+  if (!ACCOUNT_VERB.test(lower)) {
+    if (/\b(?:what|which)\s+(?:documents\s+|docs\s+)?(?:am\s+i|do\s+i\s+still)\s+(?:missing|need)\b/.test(lower)) return { intent: "missing_documents" };
+    // No first-person word means the question is about someone else (or nobody known): never the sender's own list.
+    if (isMissingDocsQuestion(lower) && (!firstPersonDocs(lower) || person.other || /\b(?:if|whether|is|does|has|are|do)\s+(?:she|he|they|it)\b/.test(lower))) return buildSelfServiceIntent("staff_missing_documents", text, now);
+  }
   if (PAY.test(lower)) {
     if (person.other) return buildSelfServiceIntent("staff_payslips", text, now);
     if (/\b(?:pdf|download|printable|file|print)\b/.test(lower)) return buildSelfServiceIntent("my_payslip_pdf", text, now);
@@ -361,8 +450,26 @@ export async function runSelfService(intent, call) {
         if (result.error) return failed(result);
         if (!Array.isArray(result.body?.missing_documents)) return unavailable("Your document check");
         const missing = result.body.missing_documents.filter((type) => typeof type === "string").slice(0, 10).map(documentLabel);
-        const text = missing.length ? `Still needed: ${missing.join(", ")}. You can add them on the Personal Documents page.` : "All required documents are on file. You can review them on the Personal Documents page.";
+        const text = missing.length ? `Your documents still needed: ${missing.join(", ")}. You can add them on the Personal Documents page.` : "Your required documents are all on file. You can review them on the Personal Documents page.";
         return { body: { text, source: intent.intent, actions: [linkAction("Open Personal Documents", DOCUMENTS_PATH)] } };
+      }
+      case "staff_missing_documents": {
+        if (!intent.query) return { body: { text: "Which staff member? Give their name, for example “what is Alex Example missing”.", source: intent.intent } };
+        const lookup = await call({ path: `/staff/chat-lookup?${new URLSearchParams({ query: intent.query })}`, method: "GET" });
+        if (lookup.error) return failed(lookup);
+        const matches = Array.isArray(lookup.body?.matches) ? lookup.body.matches : null;
+        if (!matches) return unavailable("The staff search");
+        if (!matches.length) return { body: { text: "No staff member matched that name. Check the spelling and try again.", source: intent.intent } };
+        if (matches.length > 1) return { body: { text: `Several people match. Which one do you mean?\n${matches.slice(0, 5).map((person) => `• ${SAFE_TEXT(person.full_name)}${SAFE_TEXT(person.staff_role_name) ? ` (${SAFE_TEXT(person.staff_role_name)})` : ""}`).join("\n")}\nAsk again with the full name.`, source: intent.intent } };
+        const person = matches[0];
+        if (!Number.isInteger(person?.id) || person.id < 1) return unavailable("The staff search");
+        const result = await call({ path: `/staff/${person.id}/documents`, method: "GET" });
+        if (result.error) return failed(result);
+        if (!Array.isArray(result.body?.missing_documents)) return unavailable("The document check");
+        const who = `${SAFE_TEXT(person.full_name)}${SAFE_TEXT(person.staff_role_name) ? ` (${SAFE_TEXT(person.staff_role_name)})` : ""}`;
+        const missing = result.body.missing_documents.filter((type) => typeof type === "string").slice(0, 10).map(documentLabel);
+        const text = missing.length ? `${who} still needs: ${missing.join(", ")}. You can review them on the Personal Documents page.` : `${who} has all required documents on file. You can review them on the Personal Documents page.`;
+        return { body: { text, source: intent.intent, actions: [linkAction("Open Personal Documents", `${DOCUMENTS_PATH}?staff=${person.id}`)] } };
       }
       case "my_payslips": {
         const result = await call({ path: "/me/payslips", method: "GET" });

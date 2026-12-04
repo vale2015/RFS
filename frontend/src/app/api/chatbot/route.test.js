@@ -435,3 +435,83 @@ test("no pay, document or shift data is ever sent to the model request", async (
   await POST(message("my payslips"));
   expect(classifyWithCloudflare).toHaveBeenCalledTimes(1);
 });
+
+// ---- #91: Management missing documents for a named person
+test("Management missing documents for a named person: lookup, that person's documents route and a selected-person link", async () => {
+  asUser(MANAGER);
+  fetch.mockResolvedValueOnce(ok({ matches: [{ id: 4, full_name: "Alex Example", email: "alex@example.test", staff_role_name: "Waiter" }] }));
+  fetch.mockResolvedValueOnce(ok({ documents: [{ doc_type: "passport", state: "stored", filename: "scan.pdf" }], missing_documents: ["right_to_work"] }));
+  const body = await (await POST(message("what is Alex Example missing"))).json();
+  expect(body.text).toContain("Alex Example (Waiter) still needs: Right to work");
+  expect(body.text).not.toContain("Your");
+  expect(body.actions).toEqual([{ type: "link", label: "Open Personal Documents", href: "/dashboard/personal-documents?staff=4" }]);
+  expect(backendCalls().map((call) => call[0])).toEqual([`${backendUrl}/staff/chat-lookup?query=Alex+Example`, `${backendUrl}/staff/4/documents`]);
+  expect(JSON.stringify(body)).not.toMatch(/scan\.pdf|example\.test/);
+});
+
+test("Management is asked to choose when several people match a missing documents request", async () => {
+  asUser(MANAGER);
+  fetch.mockResolvedValueOnce(ok({ matches: [{ id: 4, full_name: "Alex Example", staff_role_name: "Waiter" }, { id: 5, full_name: "Alex Sample", staff_role_name: "Chef" }] }));
+  const body = await (await POST(message("does Alex need more documents"))).json();
+  expect(body.text).toContain("Several people match");
+  expect(backendCalls()).toHaveLength(1);
+});
+
+test("Management gets a clear answer when no staff member matches the missing documents request", async () => {
+  asUser(MANAGER);
+  fetch.mockResolvedValueOnce(ok({ matches: [] }));
+  const body = await (await POST(message("missing documents for Zed"))).json();
+  expect(body.text).toContain("No staff member matched");
+  expect(backendCalls()).toHaveLength(1);
+});
+
+test.each([["staff", STAFF], ["supervisor", SUPERVISOR]])("%s: a named person's missing documents are refused with no backend or model call", async (_role, user) => {
+  cloudflareModelAvailable.mockReturnValue(true);
+  for (const text of ["missing documents for Alex Example", "does Alex need more documents", "what is Alex Example missing", "Is Alex missing any documents", "has Sam got more documents to send", "missing documents for 12", "Alex still needs documents?", "Are documents complete for Alex", "does Alex Example have all documents", "is she missing documents"]) {
+    fetch.mockClear();
+    asUser(user);
+    const body = await (await POST(message(text))).json();
+    expect(body).toEqual({ text: expect.stringContaining("You can only see your own documents"), category: "not_permitted" });
+    expect(fetch).toHaveBeenCalledTimes(1); // only /auth/me
+    expect(classifyWithCloudflare).not.toHaveBeenCalled();
+  }
+});
+
+const FIRST_PERSON_NAMED = ["Can I check if Alex is missing documents", "I want to know if Alex is missing documents", "Is Alex missing documents? I need to know"];
+test.each([["staff", STAFF], ["supervisor", SUPERVISOR]])("%s: a named person with first-person words is refused and never gets own documents", async (_role, user) => {
+  cloudflareModelAvailable.mockReturnValue(true);
+  for (const text of FIRST_PERSON_NAMED) {
+    fetch.mockClear();
+    asUser(user);
+    const body = await (await POST(message(text))).json();
+    expect(body).toEqual({ text: expect.stringContaining("You can only see your own documents"), category: "not_permitted" });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  }
+});
+
+test("Management: a named person with first-person words looks up that person, not own documents", async () => {
+  asUser(MANAGER);
+  fetch.mockResolvedValueOnce(ok({ matches: [{ id: 4, full_name: "Alex Example", staff_role_name: "Waiter" }] }));
+  fetch.mockResolvedValueOnce(ok({ documents: [], missing_documents: ["cv"] }));
+  const body = await (await POST(message("Can I check if Alex is missing documents"))).json();
+  expect(body.text).toContain("Alex Example (Waiter) still needs: CV");
+  expect(backendCalls().map((call) => call[0])).toEqual([`${backendUrl}/staff/chat-lookup?query=Alex`, `${backendUrl}/staff/4/documents`]);
+});
+
+test("own missing documents with 'me' use the own route and reply starts with Your", async () => {
+  asUser(STAFF);
+  fetch.mockResolvedValueOnce(ok({ documents: [], missing_documents: ["cv"] }));
+  const body = await (await POST(message("missing documents for me"))).json();
+  expect(body.text).toMatch(/^Your /);
+  expect(backendCalls().map((call) => call[0])).toEqual([`${backendUrl}/me/documents`]);
+});
+
+test("a model label of missing_documents is never answered with the sender's own data when another person is referenced", async () => {
+  cloudflareModelAvailable.mockReturnValue(true);
+  asUser(MANAGER);
+  fetch.mockResolvedValueOnce(ok({ allowed: true }));
+  classifyWithCloudflare.mockResolvedValueOnce("missing_documents");
+  const body = await (await POST(message("weekly summary for staff"))).json();
+  expect(fetch.mock.calls.some(([url]) => String(url).includes("/me/documents"))).toBe(false);
+  expect(body.text).not.toContain("Still needed");
+});

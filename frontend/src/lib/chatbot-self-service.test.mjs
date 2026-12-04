@@ -92,7 +92,9 @@ test("own-data intents never carry a person or id, whatever the text", () => {
   }
   for (const name of OWN_DATA_INTENTS) {
     const built = buildSelfServiceIntent(name, "for Sam Example user 9 in 2026-10 2026-12-01 to 2026-12-03", NOW);
-    assert.deepEqual(Object.keys(built).filter((key) => !["intent", "month", "from", "to", "label", "problem"].includes(key)), [], name);
+    // #91: when another person is named the label is rewritten to a Management intent (refused for Staff and Supervisor).
+    if (OWN_DATA_INTENTS.includes(built.intent)) assert.deepEqual(Object.keys(built).filter((key) => !["intent", "month", "from", "to", "label", "problem"].includes(key)), [], name);
+    else assert.equal(INTENT_RULES[built.intent].managerOnly, true, `${name} -> ${built.intent}`);
   }
 });
 
@@ -343,5 +345,170 @@ test("names are refused below Management with no person parameter on own routes"
       assert.equal(intentAllowed(USERS.staff, route.intent), false, text);
       assert.equal(intentAllowed(USERS.supervisor, route.intent), false, text);
     }
+  }
+});
+
+// ---- #91: Management asks for a named person's missing documents
+test("#91 named missing-documents requests route to the Management intent and never to own data", () => {
+  for (const prompt of ["missing documents for Alex Example", "does Alex need more documents", "what is Alex Example missing", "Alex Example's missing documents", "which documents is Alex missing"]) {
+    const routed = classifyChatbotMessage(prompt, null, { now: NOW });
+    assert.equal(routed.intent, "staff_missing_documents", prompt);
+    assert.match(routed.query, /^Alex/, prompt);
+    for (const role of ["staff", "supervisor"]) assert.equal(intentAllowed(USERS[role], routed.intent), false, `${role}: ${prompt}`);
+    assert.equal(intentAllowed(USERS.manager, routed.intent), true);
+  }
+  // own requests are unchanged
+  for (const prompt of ["do I need to send more documents", "which documents am I missing", "are my documents complete?"]) assert.equal(classifyChatbotMessage(prompt, null, { now: NOW }).intent, "missing_documents", prompt);
+  // a model label never yields own data when another person is named
+  for (const label of OWN_DATA_INTENTS) {
+    const built = buildSelfServiceIntent(label, "does Alex Example need more documents", NOW);
+    assert.ok(!OWN_DATA_INTENTS.includes(built.intent), `${label} -> ${built.intent}`);
+  }
+  assert.equal(buildSelfServiceIntent("missing_documents", "missing documents for Alex Example", NOW).intent, "staff_missing_documents");
+  assert.equal(buildSelfServiceIntent("my_payslips", "Alex Example's payslips", NOW).intent, "staff_payslips");
+  assert.equal(buildSelfServiceIntent("missing_documents", "do I need more documents", NOW).intent, "missing_documents");
+});
+
+test("#91 rework: a documents question without a first-person word is never an own request", () => {
+  const named = ["Is Alex missing any documents", "is Alex Example missing documents", "has Sam got more documents to send", "Alex still needs documents?", "Are documents complete for Alex", "does Alex Example have all documents", "is Alex yet missing documents"];
+  for (const prompt of named) {
+    const routed = classifyChatbotMessage(prompt, null, { now: NOW });
+    assert.equal(routed.intent, "staff_missing_documents", prompt);
+    assert.match(routed.query, /^(?:Alex(?: Example)?|Sam)$/, prompt);
+    for (const role of ["staff", "supervisor"]) assert.equal(intentAllowed(USERS[role], routed.intent), false, `${role}: ${prompt}`);
+    assert.equal(intentAllowed(USERS.manager, routed.intent), true, prompt);
+    assert.equal(buildSelfServiceIntent("missing_documents", prompt, NOW).intent, "staff_missing_documents", `model label: ${prompt}`);
+  }
+  // pronouns, common nouns and numbers are never looked up: Management is asked which person
+  for (const prompt of ["missing documents for 12", "is she missing documents", "are they missing any documents", "has he got more documents to send", "are documents complete for the restaurant", "is the team missing documents", "does staff have all documents", "are documents complete for them"]) {
+    const routed = classifyChatbotMessage(prompt, null, { now: NOW });
+    assert.equal(routed.intent, "staff_missing_documents", prompt);
+    assert.equal(routed.query, "", prompt);
+    for (const role of ["staff", "supervisor"]) assert.equal(intentAllowed(USERS[role], routed.intent), false, `${role}: ${prompt}`);
+  }
+  // own requests keep the sender's own list
+  for (const prompt of ["do I need to send more documents", "are my documents complete", "what am I missing", "which documents am I missing"]) assert.equal(classifyChatbotMessage(prompt, null, { now: NOW }).intent, "missing_documents", prompt);
+});
+
+test("#91 rework: unresolved or refused missing-documents requests make no own-data call", async () => {
+  const manager = fakeBackend({});
+  const asked = await runSelfService(classifyChatbotMessage("missing documents for 12", null, { now: NOW }), manager.call);
+  assert.match(asked.body.text, /Which staff member/);
+  assert.equal(manager.calls.length, 0);
+  const lookup = fakeBackend({ "/staff/chat-lookup": { matches: [] } });
+  await runSelfService(classifyChatbotMessage("Alex still needs documents?", null, { now: NOW }), lookup.call);
+  assert.deepEqual(lookup.calls.map((call) => call.path), ["/staff/chat-lookup?query=Alex"]);
+});
+
+test("#91 Management missing documents resolve the person, ask when several match, and link with the person selected", async () => {
+  const match = (id, name, role) => ({ id, full_name: name, email: `${name.split(" ")[0].toLowerCase()}@example.test`, staff_role_name: role });
+  const backend = fakeBackend({
+    "/staff/chat-lookup": { matches: [match(4, "Alex Example", "Waiter")] },
+    "/staff/4/documents": { documents: [{ doc_type: "passport", state: "stored" }], missing_documents: ["right_to_work", "tax_number"] },
+  });
+  let result = await runSelfService(classifyChatbotMessage("what is Alex Example missing", null, { now: NOW }), backend.call);
+  assert.match(result.body.text, /^Alex Example \(Waiter\) still needs: Right to work, Tax document/);
+  assert.doesNotMatch(result.body.text, /Your|passport|example\.test/i);
+  assert.deepEqual(result.body.actions, [{ type: "link", label: "Open Personal Documents", href: "/dashboard/personal-documents?staff=4" }]);
+  assert.deepEqual(backend.calls.map((call) => call.path), ["/staff/chat-lookup?query=Alex+Example", "/staff/4/documents"]);
+
+  const several = fakeBackend({ "/staff/chat-lookup": { matches: [match(4, "Alex Example", "Waiter"), match(5, "Alex Sample", "Chef")] } });
+  result = await runSelfService(classifyChatbotMessage("does Alex need more documents", null, { now: NOW }), several.call);
+  assert.match(result.body.text, /Several people match[\s\S]*Alex Example \(Waiter\)[\s\S]*Alex Sample \(Chef\)/);
+  assert.equal(several.calls.length, 1);
+
+  const none = fakeBackend({ "/staff/chat-lookup": { matches: [] } });
+  assert.match((await runSelfService(classifyChatbotMessage("missing documents for Zed", null, { now: NOW }), none.call)).body.text, /No staff member matched/);
+  assert.equal(none.calls.length, 1);
+
+  const complete = fakeBackend({ "/staff/chat-lookup": { matches: [match(4, "Alex Example", "Waiter")] }, "/staff/4/documents": { documents: [], missing_documents: [] } });
+  assert.match((await runSelfService(classifyChatbotMessage("missing documents for Alex Example", null, { now: NOW }), complete.call)).body.text, /has all required documents on file/);
+
+  const broken = fakeBackend({ "/staff/chat-lookup": { matches: [match(4, "Alex Example", "Waiter")] }, "/staff/4/documents": {} });
+  assert.equal((await runSelfService(classifyChatbotMessage("missing documents for Alex Example", null, { now: NOW }), broken.call)).status, 503);
+
+  const own = fakeBackend({ "/me/documents": { documents: [], missing_documents: ["cv"] } });
+  result = await runSelfService(classifyChatbotMessage("do I need to send more documents", null, { now: NOW }), own.call);
+  assert.match(result.body.text, /^Your documents still needed: CV/);
+  assert.deepEqual(own.calls, [{ path: "/me/documents", method: "GET" }]);
+  const allOn = fakeBackend({ "/me/documents": { documents: [], missing_documents: [] } });
+  assert.match((await runSelfService(classifyChatbotMessage("do I need to send more documents", null, { now: NOW }), allOn.call)).body.text, /^Your required documents are all on file/);
+});
+
+test("#91 final: a named person wins over first-person words; 'me' counts as own", () => {
+  for (const prompt of ["Can I check if Alex is missing documents", "I want to know if Alex is missing documents", "Is Alex missing documents? I need to know"]) {
+    const routed = classifyChatbotMessage(prompt, null, { now: NOW });
+    assert.equal(routed.intent, "staff_missing_documents", prompt);
+    assert.equal(routed.query, "Alex", prompt);
+    for (const role of ["staff", "supervisor"]) assert.equal(intentAllowed(USERS[role], routed.intent), false, `${role}: ${prompt}`);
+    assert.equal(buildSelfServiceIntent("missing_documents", prompt, NOW).intent, "staff_missing_documents", `model label: ${prompt}`);
+  }
+  for (const prompt of ["missing documents for me", "missing docs for myself", "Am I missing documents?"]) {
+    const routed = classifyChatbotMessage(prompt, null, { now: NOW });
+    assert.equal(routed.intent, "missing_documents", prompt);
+    assert.equal(routed.query, undefined, prompt);
+  }
+  // pronouns after first-person words are still never looked up
+  assert.equal(classifyChatbotMessage("Can I check if she is missing documents", null, { now: NOW }).query, "");
+});
+
+test("#91 root causes: filler adverbs, filler-only subjects, first-person edge cuts and request-verb 'me'", () => {
+  const both = (prompt) => [classifyChatbotMessage(prompt, null, { now: NOW }), buildSelfServiceIntent("missing_documents", prompt, NOW)];
+  // 1: a filler adverb after the name is never part of it
+  for (const prompt of ["Does Alex still need any documents?", "Does Alex already need any documents?", "Does Alex ever need any documents?"]) {
+    for (const routed of both(prompt)) assert.deepEqual([routed.intent, routed.query], ["staff_missing_documents", "Alex"], prompt);
+  }
+  // 2: a filler word is never looked up as a name and never falls back to the sender's data
+  for (const prompt of ["Is still missing documents", "Is yet missing documents"]) {
+    for (const routed of both(prompt)) assert.deepEqual([routed.intent, routed.query], ["staff_missing_documents", ""], prompt);
+  }
+  // 3: a first-person word cuts the candidate; "for me to review" is not stripped down to "review"
+  for (const prompt of ["Is Alex missing documents for me to review", "Show me missing documents for me to review"]) {
+    const routed = classifyChatbotMessage(prompt, null, { now: NOW });
+    assert.notEqual(routed.query, "review", prompt);
+  }
+  for (const routed of both("Is Alex missing documents for me to review")) assert.deepEqual([routed.intent, routed.query], ["staff_missing_documents", "Alex"]);
+  // 4: "me" after a request verb is not the sender; has not uploaded / sent / provided names the person
+  for (const prompt of ["Show me what documents Alex has not uploaded", "Show me what documents Alex hasn't sent", "Tell me which documents has Alex not provided"]) {
+    for (const routed of both(prompt)) assert.deepEqual([routed.intent, routed.query], ["staff_missing_documents", "Alex"], prompt);
+  }
+  // own requests stay own and reply as "Your ..."
+  for (const prompt of ["Show me my missing documents", "missing documents for me", "Am I missing documents?"]) {
+    for (const routed of both(prompt)) assert.deepEqual([routed.intent, routed.query], ["missing_documents", undefined], prompt);
+  }
+});
+
+test("#91 root cause: the leftover-word fallback accepts only name-like words", () => {
+  for (const prompt of ["Let me know which docs Alex lacks", "Remind me what Alex is missing", "Can you tell me what Alex still lacks"]) {
+    for (const routed of [classifyChatbotMessage(prompt, null, { now: NOW }), buildSelfServiceIntent("missing_documents", prompt, NOW)]) {
+      assert.deepEqual([routed.intent, routed.query], ["staff_missing_documents", "Alex"], prompt);
+    }
+    assert.deepEqual(buildSelfServiceIntent("missing_documents", prompt, NOW), { intent: "staff_missing_documents", query: "Alex" }, prompt);
+  }
+  for (const prompt of ["Is the waiter missing documents", "Is staff missing documents", "Are you missing documents", "Is she missing documents?"]) {
+    assert.equal(buildSelfServiceIntent("missing_documents", prompt, NOW).query, "", prompt);
+  }
+});
+
+test("#91 unified name check: question words are never names and descriptors before a name are only a prefix", () => {
+  const both = (prompt) => [classifyChatbotMessage(prompt, null, { now: NOW }), buildSelfServiceIntent("missing_documents", prompt, NOW)];
+  // question vocabulary is never looked up as a name
+  for (const prompt of ["Is Missing documents", "Is anything missing documents", "Is nothing missing documents", "Is outstanding documents"]) {
+    for (const routed of both(prompt)) assert.deepEqual([routed.intent, routed.query], ["staff_missing_documents", ""], prompt);
+  }
+  // a descriptor directly before a name is dropped
+  for (const [prompt, name] of [
+    ["Is my colleague Alex missing documents", "Alex"],
+    ["missing documents for our waiter Sam", "Sam"],
+    ["Is the chef Sam missing documents", "Sam"],
+    ["Is our staff member Sam missing documents", "Sam"],
+    ["missing documents for team member Sam Smith", "Sam Smith"],
+    ["Is Alex missing documents", "Alex"],
+  ]) {
+    for (const routed of both(prompt)) assert.deepEqual([routed.intent, routed.query], ["staff_missing_documents", name], prompt);
+  }
+  // a descriptor alone gives an empty query and never the sender's own data
+  for (const prompt of ["Is my colleague missing documents", "missing documents for my colleague", "missing documents for the waiter", "Is my supervisor missing documents", "missing documents for the manager"]) {
+    for (const routed of both(prompt)) assert.deepEqual([routed.intent, routed.query], ["staff_missing_documents", ""], prompt);
   }
 });
