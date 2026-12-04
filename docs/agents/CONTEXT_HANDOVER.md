@@ -2,7 +2,7 @@
 
 ## 2026-12-04 checkpoint: #88 P3 and P4 reviewed; P5 release next (fresh session)
 
-- Branch `feat/88-holiday-frontend` (from main `3359333`). ALL #88 frontend and chatbot work is UNCOMMITTED in the working tree; do not discard it. Nothing pushed; no Supabase or Vercel change since `5fc3f90`.
+- Branch `feat/88-holiday-frontend` (from main `3359333`). All #88 frontend and chatbot work is committed locally as `952d064` on this branch (not pushed, not merged); no Supabase or Vercel change since `5fc3f90`.
 - Reviewed PASS: P3a page and form, P3b To decide tab, bell links, Staff Shifts label; P4a holiday_request, holiday_status, holiday_other (third cycle, PM-approved); P4b holiday_pending. Latest checks: lint 0 errors, test:unit 112, test:components 222, test:routes 127, build pass. Backend unchanged (1023 tests at P2).
 - PM decisions today: 9 (label on Staff Shifts only; own view is #93), 10-11 (first-person rule; booking words open the form), 12 (overlap warning is #94). #93 and #94 Open, STANDARD, Trello cards in READY.
 - Open PM choice: ship the minor P4a/P4b routing follow-ups (see tracker #88) as follow-ups or fix first.
