@@ -1,6 +1,6 @@
 # Agentic development: proposed presentation additions
 
-Proposed content for [RFS Agentic Workflows](RFS_Agentic_Workflows.html). The presentation already explains the AI team, the task flow, the seven builder/reviewer pairs, token measurement, model routing and research intake. The additions below show how the agents work in practice: safeguards, real examples and results. Do not put dates in new presentation content.
+Proposed content for [RFS Agentic Workflows](../../docs/presentations/RFS_Agentic_Workflows.html). The presentation already explains the AI team, the task flow, the seven builder/reviewer pairs, token measurement, model routing and research intake. The additions below show how the agents work in practice: safeguards, real examples and results. Do not put dates in new presentation content.
 
 Status: proposals only. The PM reviewed items 1–4 in the presentation and chose to keep the presentation as it was.
 

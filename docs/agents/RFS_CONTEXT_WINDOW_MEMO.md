@@ -91,7 +91,7 @@ All paths below are relative to the repository root. Existing paths were checked
 | Task status, acceptance, tests, Git, database, and release evidence | `docs/product/IMPROVEMENT_TRACKER.md` | Read Current position and the relevant numbered item; expand to related evidence as needed. |
 | Priorities and dependencies | `docs/product/MOSCOW_PRIORITIZATION.md` | Before choosing an improvement. |
 | Product scope and requirements | `docs/product/PRD.md` | Before product behavior changes or acceptance decisions. |
-| RFS assistant and delivery-agent boundaries | `docs/agents/AGENT.md` | When working on the assistant or delivery process. |
+| Current-state index (assistant and delivery-agent boundaries) | `docs/agents/CURRENT_STATE.md` | When working on the assistant or delivery process. |
 | Sequential delivery and review | `docs/agents/RFS_AI_TEAM_WORKFLOW.md` | Before feature delivery or specialist handoffs. |
 | Board synchronization | `docs/agents/TRELLO_BOARD_WORKFLOW.md` | Before creating, editing, or moving task cards. |
 | Specialist instructions | `.claude/skills/` | Read the relevant `SKILL.md` before using that workflow. |
@@ -99,10 +99,10 @@ All paths below are relative to the repository root. Existing paths were checked
 | Current UI decisions and outstanding acceptance | `docs/design/RFS_UI_UX_REDESIGN_PLAN.md` | Before UI work; later PM decisions take precedence over the historical mockup. |
 | Historical visual reference | `docs/design/RFS_UI_UX_REDESIGN.md`; `docs/design/RFS Restaurant Analytics Dashboard.png` | For design history and reference, alongside current decisions. |
 | System and deployment boundaries | `docs/architecture/ARCHITECTURE.md` | For cross-component, API, data, or deployment work. |
-| Forecast behavior and evidence | `docs/architecture/FORECAST_RUNS.md`; `docs/architecture/FORECAST_ACCURACY.md` | For forecasting and accuracy tasks. |
+| Forecast behavior and evidence | `docs/architecture/FORECAST_RUNS.md`; `archived-docs/architecture/FORECAST_ACCURACY.md` (archived) | For forecasting and accuracy tasks. |
 | Saved report contracts | `docs/architecture/REPORT_HISTORY.md` | For report/history tasks. |
-| Chatbot architecture | `docs/chatbot/RFS Chatbot Architecture Design.md` | For assistant routing, API, and model-boundary tasks. |
-| Staff actions through chat | `docs/chatbot/STAFF_MANAGEMENT_CHAT_WORKFLOW.md` | For the proposed staff registration/editing workflow; verify implemented state in the tracker. |
+| Chatbot architecture | `archived-docs/chatbot/RFS Chatbot Architecture Design.md` (archived) | For assistant routing, API, and model-boundary tasks. |
+| Staff actions through chat | `archived-docs/chatbot/STAFF_MANAGEMENT_CHAT_WORKFLOW.md` (archived) | For the proposed staff registration/editing workflow; verify implemented state in the tracker. |
 | AI report pilot | `docs/chatbot/AI_REPORT_EXPLANATIONS.md` | For the separate report-explanation pilot. |
 | Frontend implementation | `frontend/src/app/`; `frontend/src/components/`; `frontend/src/lib/` | Read the actual files affected by the current task. |
 | Backend implementation | `backend/app/api/`; `backend/app/controllers/`; `backend/app/services/`; `backend/app/db/` | Read the actual routes, permissions, services, and data access affected. |

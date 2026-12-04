@@ -1,6 +1,6 @@
 # #84 Personal Documents and Payslips: implementation plan
 
-Tracker: [#84](IMPROVEMENT_TRACKER.md). Depends on #81 (Done). Triage: **FULL**. Personal data and pay are visible to every role, so server-side own-data-only access is the main risk.
+Tracker: [#84](../../docs/product/IMPROVEMENT_TRACKER.md). Depends on #81 (Done). Triage: **FULL**. Personal data and pay are visible to every role, so server-side own-data-only access is the main risk.
 
 ## PM decisions (1 December 2026)
 

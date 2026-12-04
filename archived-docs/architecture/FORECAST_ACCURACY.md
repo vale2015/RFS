@@ -3,7 +3,7 @@
 **Current acceptance — 19 November 2026:** The PM approved #21 as a demonstration feature and instructed moving it to Done. All three reviewed tasks (#21, #29 and #56) are Done. The 31 actuals remain labelled synthetic; genuine service/model validation remains under #61. Earlier Verify release statements below record the historical acceptance gate and are superseded.
 
 
-This is an implementation note for [tracker item 21](../product/IMPROVEMENT_TRACKER.md), not a second backlog. Status: **Verify release** as of 2026-10-24. The feature is merged and both production services are READY, but a real completed-service comparison and authenticated production flow have not yet been verified.
+This is an implementation note for [tracker item 21](../../docs/product/IMPROVEMENT_TRACKER.md), not a second backlog. Status: **Verify release** as of 2026-10-24. The feature is merged and both production services are READY, but a real completed-service comparison and authenticated production flow have not yet been verified.
 
 ## What is measured
 
@@ -15,7 +15,7 @@ The protected `GET /api/staff-cost/accuracy?days=30|90|180` endpoint returns eli
 
 MAE is the average absolute difference in covers. Mean bias is forecast minus actual, so a positive number means overprediction. MAPE excludes zero-actual days to avoid division by zero; those days still count toward MAE and bias. The UI shows sample counts and the number of zero-actual days excluded from MAPE. A 14-day recent-error chart and daily comparison table expose trends, with weekday and lead-day breakdowns.
 
-The forecast-serving update also adds WAPE (sum of absolute cover errors divided by total actual covers, expressed as a percentage) and an API breakdown by saved model-version fingerprint. WAPE is undefined when the group's actual-cover total is zero. These are diagnostic additions; the UI has not been updated to display them. Version groups may represent different service dates and are **not** a controlled head-to-head model comparison. The real and synthetic datasets remain separate. A model change still requires genuine completed-service outcomes and a leakage-free rolling-origin comparison of the product's recursive 7- and 10-day forecasts, as tracked in [item 61](../product/IMPROVEMENT_TRACKER.md).
+The forecast-serving update also adds WAPE (sum of absolute cover errors divided by total actual covers, expressed as a percentage) and an API breakdown by saved model-version fingerprint. WAPE is undefined when the group's actual-cover total is zero. These are diagnostic additions; the UI has not been updated to display them. Version groups may represent different service dates and are **not** a controlled head-to-head model comparison. The real and synthetic datasets remain separate. A model change still requires genuine completed-service outcomes and a leakage-free rolling-origin comparison of the product's recursive 7- and 10-day forecasts, as tracked in [item 61](../../docs/product/IMPROVEMENT_TRACKER.md).
 
 ## Release and verification gate
 

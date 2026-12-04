@@ -96,8 +96,8 @@ These are standard index cards, not a native parent/child issue hierarchy. The c
 | `.claude/skills/backlog-handoff/SKILL.md` | Tracker-first outcome, ticket and acceptance handoff. |
 | `docs/agents/TRELLO_BOARD_WORKFLOW.md` | Live board procedure, labels, routing and grouping maintenance. |
 | `docs/agents/TRELLO_LABEL_PLAN.json` | Applied, independently verified classification of 68 numbered tasks. |
-| `docs/agents/TRELLO_EPIC_GROUPS.json` | Six grouping specs and their live card identities. |
-| `docs/agents/RFS_AGENTIC_IMPROVEMENTS_2026-11-22.md` | Ordered evidence, access history and remaining acceptance. |
+| `archived-docs/agents/TRELLO_EPIC_GROUPS.json` (archived) | Six grouping specs and their live card identities. |
+| `archived-docs/agents/RFS_AGENTIC_IMPROVEMENTS_2026-11-22.md` (archived) | Ordered evidence, access history and remaining acceptance. |
 
 ## Verification and publication
 

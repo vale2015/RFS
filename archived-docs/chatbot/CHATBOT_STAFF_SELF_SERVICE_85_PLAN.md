@@ -1,6 +1,6 @@
 # #85 Chatbot self-service for documents, payslips and shifts, by role: plan
 
-Tracker: [#85](../product/IMPROVEMENT_TRACKER.md). Proposed 1 December 2026 at the PM's request. Status: **Open (READY)**, not started. Depends on #84 (Verify release). Suggested tier: **FULL**, because the work exposes pay and personal documents through a new channel to every role.
+Tracker: [#85](../../docs/product/IMPROVEMENT_TRACKER.md). Proposed 1 December 2026 at the PM's request. Status: **Open (READY)**, not started. Depends on #84 (Verify release). Suggested tier: **FULL**, because the work exposes pay and personal documents through a new channel to every role.
 
 ## Goal
 

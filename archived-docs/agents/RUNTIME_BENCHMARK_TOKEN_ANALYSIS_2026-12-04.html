@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark">
+<title>Token consumption: Claude Code vs Codex (2026-12-04)</title>
+<style>
+:root{--bg:#fff;--text:#1a1a1a;--muted:#4a4a4a;--line:#cfcfcf;--grid:#e6e6e6;--panel:#f7f7f7;--cc:#C8643B;--cx:#2F6FB0}
+@media (prefers-color-scheme:dark){:root{--bg:#191919;--text:#ececec;--muted:#bdbdbd;--line:#474747;--grid:#2e2e2e;--panel:#212121}}
+*{box-sizing:border-box}body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:1.5;color:var(--text);background:var(--bg);max-width:1000px;margin:0 auto;padding:22px}
+h1{font-size:28px;margin:0 0 4px}h2{font-size:20px;margin:0 0 10px}.sub{color:var(--muted);margin:0 0 18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:20px}
+.tiles{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:20px}@media (max-width:760px){.tiles{grid-template-columns:1fr}}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}.tile .n{font-size:30px;font-weight:700;display:block;font-variant-numeric:tabular-nums}
+.tile .l{color:var(--muted);font-size:15px}.cc{border-top:5px solid var(--cc)}.cx{border-top:5px solid var(--cx)}
+.legend{display:flex;gap:18px;font-size:15px;margin-bottom:6px}.legend span{display:inline-flex;align-items:center;gap:6px}.sw{width:14px;height:14px;border-radius:3px;display:inline-block}
+svg{width:100%;height:auto;display:block}svg text{fill:var(--text);font-size:15px}svg .tick{fill:var(--muted);font-size:13px}svg .gl{font-weight:650;font-size:16px}
+svg .grid{stroke:var(--grid)}svg .sep{stroke:var(--line);stroke-dasharray:4 4}.mark{cursor:pointer}.mark:hover,.mark:focus{filter:brightness(1.15)}
+[tabindex]:focus-visible{outline:3px solid #8a8a8a}
+table{border-collapse:collapse;width:100%;font-size:16px}th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left}th{color:var(--muted);font-weight:600}
+td.num{text-align:right;font-variant-numeric:tabular-nums}td.rc{border-left:5px solid var(--cc)}td.rx{border-left:5px solid var(--cx)}
+.note{color:var(--muted);font-size:15px;margin:10px 0 0}
+#tip{position:fixed;pointer-events:none;z-index:9;background:var(--text);color:var(--bg);border-radius:8px;padding:8px 11px;font-size:14px;line-height:1.45;opacity:0;max-width:300px}
+#tip b{display:block}#tip td{border:0;padding:0 10px 0 0;color:inherit;text-align:left;font-variant-numeric:tabular-nums}
+</style></head><body>
+<h1>Token consumption: Claude Code vs Codex</h1>
+<p class="sub">Benchmark of 2026-12-04 · same 3 tasks, 3 runs each per runtime · token counts use different tokenizers, so they are indicative</p>
+
+<div class="tiles" id="tiles"></div>
+
+<div class="card">
+  <h2>Tokens consumed per task and overall</h2>
+  <div class="legend"><span><i class="sw" style="background:var(--cc)"></i>Claude Code</span><span><i class="sw" style="background:var(--cx)"></i>Codex</span></div>
+  <div id="chart"></div>
+  <p class="note">Sum of the 3 runs per task; overall is all 9 runs. Hover a bar for each run.</p>
+</div>
+
+<div class="card">
+  <h2>Models used</h2>
+  <div id="models"></div>
+</div>
+<div id="tip" role="tooltip"></div>
+
+<script id="data" type="application/json">[{"trial_id":"T2-claude-r1","task":"T2","runtime":"claude","repeat":1,"acceptance":"pass","model":"claude-sonnet-5-5","effort":"medium","helper_model":"claude-haiku-5-5","model_calls":8,"input_tokens":371632,"cached_input":344838,"uncached_input":26794,"output_tokens":4076,"total_tokens":375708,"helper_total_tokens":1815},{"trial_id":"T2-codex-r1","task":"T2","runtime":"codex","repeat":1,"acceptance":"pass","model":"gpt-6.2-sol","effort":"medium","helper_model":"","model_calls":12,"input_tokens":454430,"cached_input":407424,"uncached_input":47006,"output_tokens":3719,"total_tokens":458149,"helper_total_tokens":null},{"trial_id":"T1-codex-r1","task":"T1","runtime":"codex","repeat":1,"acceptance":"pass","model":"gpt-6.2-sol","effort":"medium","helper_model":"","model_calls":11,"input_tokens":406803,"cached_input":363776,"uncached_input":43027,"output_tokens":2365,"total_tokens":409168,"helper_total_tokens":null},{"trial_id":"T1-claude-r1","task":"T1","runtime":"claude","repeat":1,"acceptance":"pass","model":"claude-sonnet-5-5","effort":"medium","helper_model":"claude-haiku-5-5","model_calls":6,"input_tokens":258686,"cached_input":237901,"uncached_input":20785,"output_tokens":2039,"total_tokens":260725,"helper_total_tokens":1682},{"trial_id":"T3-claude-r1","task":"T3","runtime":"claude","repeat":1,"acceptance":"pass","model":"claude-sonnet-5-5","effort":"medium","helper_model":"claude-haiku-5-5","model_calls":8,"input_tokens":429006,"cached_input":390038,"uncached_input":38968,"output_tokens":5587,"total_tokens":434593,"helper_total_tokens":1811},{"trial_id":"T3-codex-r1","task":"T3","runtime":"codex","repeat":1,"acceptance":"pass","model":"gpt-6.2-sol","effort":"medium","helper_model":"","model_calls":14,"input_tokens":590649,"cached_input":540544,"uncached_input":50105,"output_tokens":3677,"total_tokens":594326,"helper_total_tokens":null},{"trial_id":"T3-codex-r2","task":"T3","runtime":"codex","repeat":2,"acceptance":"pass","model":"gpt-6.2-sol","effort":"medium","helper_model":"","model_calls":12,"input_tokens":525695,"cached_input":470656,"uncached_input":55039,"output_tokens":3528,"total_tokens":529223,"helper_total_tokens":null},{"trial_id":"T3-claude-r2","task":"T3","runtime":"claude","repeat":2,"acceptance":"pass","model":"claude-sonnet-5-5","effort":"medium","helper_model":"claude-haiku-5-5","model_calls":6,"input_tokens":321956,"cached_input":260455,"uncached_input":61501,"output_tokens":4571,"total_tokens":326527,"helper_total_tokens":1811},{"trial_id":"T1-claude-r2","task":"T1","runtime":"claude","repeat":2,"acceptance":"pass","model":"claude-sonnet-5-5","effort":"medium","helper_model":"claude-haiku-5-5","model_calls":6,"input_tokens":258001,"cached_input":237635,"uncached_input":20366,"output_tokens":2046,"total_tokens":260047,"helper_total_tokens":1683},{"trial_id":"T1-codex-r2","task":"T1","runtime":"codex","repeat":2,"acceptance":"pass","model":"gpt-6.2-sol","effort":"medium","helper_model":"","model_calls":10,"input_tokens":362700,"cached_input":320640,"uncached_input":42060,"output_tokens":2862,"total_tokens":365562,"helper_total_tokens":null},{"trial_id":"T2-codex-r2","task":"T2","runtime":"codex","repeat":2,"acceptance":"pass","model":"gpt-6.2-sol","effort":"medium","helper_model":"","model_calls":12,"input_tokens":452293,"cached_input":360704,"uncached_input":91589,"output_tokens":3878,"total_tokens":456171,"helper_total_tokens":null},{"trial_id":"T2-claude-r2","task":"T2","runtime":"claude","repeat":2,"acceptance":"pass","model":"claude-sonnet-5-5","effort":"medium","helper_model":"claude-haiku-5-5","model_calls":5,"input_tokens":234515,"cached_input":212249,"uncached_input":22266,"output_tokens":3086,"total_tokens":237601,"helper_total_tokens":1815},{"trial_id":"T1-claude-r3","task":"T1","runtime":"claude","repeat":3,"acceptance":"pass","model":"claude-sonnet-5-5","effort":"medium","helper_model":"claude-haiku-5-5","model_calls":10,"input_tokens":446526,"cached_input":423884,"uncached_input":22642,"output_tokens":3509,"total_tokens":450035,"helper_total_tokens":1683},{"trial_id":"T1-codex-r3","task":"T1","runtime":"codex","repeat":3,"acceptance":"pass","model":"gpt-6.2-sol","effort":"medium","helper_model":"","model_calls":9,"input_tokens":325272,"cached_input":281344,"uncached_input":43928,"output_tokens":2248,"total_tokens":327520,"helper_total_tokens":null},{"trial_id":"T3-codex-r3","task":"T3","runtime":"codex","repeat":3,"acceptance":"pass","model":"gpt-6.2-sol","effort":"medium","helper_model":"","model_calls":12,"input_tokens":549338,"cached_input":504576,"uncached_input":44762,"output_tokens":3872,"total_tokens":553210,"helper_total_tokens":null},{"trial_id":"T3-claude-r3","task":"T3","runtime":"claude","repeat":3,"acceptance":"pass","model":"claude-sonnet-5-5","effort":"medium","helper_model":"claude-haiku-5-5","model_calls":9,"input_tokens":478463,"cached_input":444641,"uncached_input":33822,"output_tokens":5160,"total_tokens":483623,"helper_total_tokens":1811},{"trial_id":"T2-claude-r3","task":"T2","runtime":"claude","repeat":3,"acceptance":"pass","model":"claude-sonnet-5-5","effort":"medium","helper_model":"claude-haiku-5-5","model_calls":7,"input_tokens":320234,"cached_input":294748,"uncached_input":25486,"output_tokens":3204,"total_tokens":323438,"helper_total_tokens":1815},{"trial_id":"T2-codex-r3","task":"T2","runtime":"codex","repeat":3,"acceptance":"pass","model":"gpt-6.2-sol","effort":"medium","helper_model":"","model_calls":10,"input_tokens":350101,"cached_input":307840,"uncached_input":42261,"output_tokens":3134,"total_tokens":353235,"helper_total_tokens":null}]</script>
+<script>
+(() => {
+const D = JSON.parse(document.getElementById('data').textContent);
+const RT = { claude: { name: 'Claude Code', c: 'var(--cc)' }, codex: { name: 'Codex', c: 'var(--cx)' } };
+const GROUPS = [['T1', 'T1 · CSV charset'], ['T2', 'T2 · Demand permissions'], ['T3', 'T3 · Date validation'], ['ALL', 'Overall']];
+const sel = (t, rt) => D.filter(r => (t === 'ALL' || r.task === t) && r.runtime === rt);
+const sum = (t, rt, c) => sel(t, rt).reduce((s, r) => s + (r[c] ?? 0), 0);
+const F = v => Math.round(v).toLocaleString('en-GB');
+const tag = (key, v, el) => '<' + (el || 'span') + ' data-calc="' + key + '">' + F(v) + '</' + (el || 'span') + '>';
+const esc = s => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
+// Overall tiles
+const c = sum('ALL', 'claude', 'total_tokens'), x = sum('ALL', 'codex', 'total_tokens');
+const less = 100 * (1 - c / x);
+document.getElementById('tiles').innerHTML =
+  '<div class="tile cc"><span class="l">Claude Code · all 9 runs</span><span class="n">' + tag('tsum:ALL:claude:total_tokens', c) + '</span><span class="l">tokens</span></div>'
+  + '<div class="tile cx"><span class="l">Codex · all 9 runs</span><span class="n">' + tag('tsum:ALL:codex:total_tokens', x) + '</span><span class="l">tokens</span></div>'
+  + '<div class="tile"><span class="l">Difference</span><span class="n"><span data-calc="pctless:ALL:total_tokens">' + less.toFixed(0) + '</span>% fewer</span><span class="l">tokens used by Claude Code</span></div>';
+
+// Chart: grouped bars per task, then overall on its own scale
+function chart() {
+  const W = 940, L = 210, R = 170, bh = 26, gap = 5, gg = 30, top = 10;
+  let y = top, g = '';
+  for (const [t, label] of GROUPS) {
+    if (t === 'ALL') { g += '<line class="sep" x1="0" x2="' + W + '" y1="' + (y - gg / 2) + '" y2="' + (y - gg / 2) + '"/>'; }
+    const max = t === 'ALL' ? Math.max(sum('ALL', 'claude', 'total_tokens'), sum('ALL', 'codex', 'total_tokens'))
+      : Math.max(...['T1', 'T2', 'T3'].flatMap(k => ['claude', 'codex'].map(r => sum(k, r, 'total_tokens'))));
+    const sx = v => (W - L - R) * v / max;
+    g += '<text class="gl" x="0" y="' + (y + bh + 4) + '">' + label.split(' · ')[0] + '</text>' + (label.includes(' · ') ? '<text class="tick" x="0" y="' + (y + bh + 22) + '">' + label.split(' · ')[1] + '</text>' : '<text class="tick" x="0" y="' + (y + bh + 22) + '">all 3 tasks</text>');
+    for (const r of ['claude', 'codex']) {
+      const v = sum(t, r, 'total_tokens'), w = Math.max(2, sx(v));
+      const runs = sel(t, r).map(z => '<tr><td>' + z.trial_id + '</td><td>' + F(z.total_tokens) + '</td></tr>').join('');
+      const tip = '<b>' + RT[r].name + ' · ' + label + '</b>Total ' + F(v) + ' tokens<table>' + runs + '</table>Cached input ' + F(sum(t, r, 'cached_input')) + '<br>Uncached input ' + F(sum(t, r, 'uncached_input')) + '<br>Output ' + F(sum(t, r, 'output_tokens'));
+      g += '<g class="mark" tabindex="0" data-tip="' + esc(tip) + '"><path d="M' + L + ',' + y + 'h' + (w - 4) + 'a4,4 0 0 1 4,4v' + (bh - 8) + 'a4,4 0 0 1 -4,4h-' + (w - 4) + 'z" fill="' + RT[r].c + '"/></g>';
+      g += '<text x="' + (L + w + 10) + '" y="' + (y + bh - 8) + '">' + tag('tsum:' + t + ':' + r + ':total_tokens', v, 'tspan') + '</text>';
+      y += bh + gap;
+    }
+    y += gg;
+  }
+  return '<svg viewBox="0 0 ' + W + ' ' + y + '" role="img" aria-label="Tokens consumed per task and overall, Claude Code and Codex">' + g + '</svg>';
+}
+document.getElementById('chart').innerHTML = chart();
+
+// Models used (from the recorded rows)
+const helper = [...new Set(D.filter(r => r.helper_model).map(r => r.helper_model))];
+const mrow = (cls, rt, model, role, key, v) => '<tr><td class="' + cls + '">' + rt + '</td><td><code>' + model + '</code></td><td>' + role + '</td><td class="num">' + tag(key, v) + '</td></tr>';
+const cm = [...new Set(sel('ALL', 'claude').map(r => r.model))][0], xm = [...new Set(sel('ALL', 'codex').map(r => r.model))][0];
+const ce = sel('ALL', 'claude')[0].effort, xe = sel('ALL', 'codex')[0].effort;
+document.getElementById('models').innerHTML = '<table><thead><tr><th>Runtime</th><th>Model</th><th>Role</th><th style="text-align:right">Tokens, all 9 runs</th></tr></thead><tbody>'
+  + mrow('rc', 'Claude Code', cm, 'Main model, ' + ce + ' effort', 'tsum:ALL:claude:total_tokens', sum('ALL', 'claude', 'total_tokens'))
+  + helper.map(m => mrow('rc', 'Claude Code', m, 'Small background helper (not in the totals above)', 'tsum:ALL:claude:helper_total_tokens', sum('ALL', 'claude', 'helper_total_tokens'))).join('')
+  + mrow('rx', 'Codex', xm, 'Main model, ' + xe + ' effort', 'tsum:ALL:codex:total_tokens', sum('ALL', 'codex', 'total_tokens'))
+  + '</tbody></table>';
+
+// Tooltip (mouse and keyboard)
+const tip = document.getElementById('tip');
+const show = (el, px, py) => { tip.innerHTML = el.dataset.tip; tip.style.opacity = 1; const w = tip.offsetWidth, h = tip.offsetHeight; tip.style.left = Math.min(innerWidth - w - 8, px + 14) + 'px'; tip.style.top = (py + h + 20 > innerHeight ? py - h - 12 : py + 14) + 'px'; };
+document.addEventListener('pointermove', e => { const el = e.target.closest && e.target.closest('[data-tip]'); if (el) show(el, e.clientX, e.clientY); else tip.style.opacity = 0; });
+document.addEventListener('focusin', e => { const el = e.target.closest && e.target.closest('[data-tip]'); if (el) { const b = el.getBoundingClientRect(); show(el, b.right, b.top); } });
+document.addEventListener('focusout', () => tip.style.opacity = 0);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') tip.style.opacity = 0; });
+})();
+</script>
+</body></html>

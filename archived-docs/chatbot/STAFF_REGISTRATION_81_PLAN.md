@@ -1,6 +1,6 @@
 # #81 Staff registration, staff organisation and Management-only access: implementation plan
 
-30 November 2026. Author: RFS architect (FULL tier, plan only). Status: **proposed plan, not implemented**. The [tracker](../product/IMPROVEMENT_TRACKER.md) holds status and evidence. The [requirements](../product/STAFF_AND_BOOKING_WORKFLOW_REQUIREMENTS.md#81-staff-registration-staff-organisation-and-role-based-access) and the PM decisions of 27 and 30 November are binding. This plan extends #54/#69 ([chat workflow](STAFF_MANAGEMENT_CHAT_WORKFLOW.md), [registration UX](STAFF_REGISTRATION_UX_2026-11-20.md)). It changes no code, data or service.
+30 November 2026. Author: RFS architect (FULL tier, plan only). Status: **proposed plan, not implemented**. The [tracker](../../docs/product/IMPROVEMENT_TRACKER.md) holds status and evidence. The [requirements](../../docs/product/STAFF_AND_BOOKING_WORKFLOW_REQUIREMENTS.md#81-staff-registration-staff-organisation-and-role-based-access) and the PM decisions of 27 and 30 November are binding. This plan extends #54/#69 ([chat workflow](STAFF_MANAGEMENT_CHAT_WORKFLOW.md), [registration UX](STAFF_REGISTRATION_UX_2026-11-20.md)). It changes no code, data or service.
 
 ## 1. Gap analysis (evidence from the repository)
 

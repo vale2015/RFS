@@ -62,7 +62,7 @@ PM requirements received 27 November 2026 (two Mi Notes pages), transcribed for 
 - **Right to work:** always required for every staff member (upload).
 - **Tax number:** captured as an uploaded document, not a typed field.
 - **Redirects:** the 27 November decision stands (all roles land on the same page for now; role-based access controls features).
-- **Plan answers:** contract may follow registration (flagged); any Management role can grant or remove any role including Owner; retention periods approved; existing manager accounts become Restaurant Manager. See the [#81 plan](../chatbot/STAFF_REGISTRATION_81_PLAN.md).
+- **Plan answers:** contract may follow registration (flagged); any Management role can grant or remove any role including Owner; retention periods approved; existing manager accounts become Restaurant Manager. See the [#81 plan](../../archived-docs/chatbot/STAFF_REGISTRATION_81_PLAN.md).
 
 ### Original questions
 

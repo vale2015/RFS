@@ -9,27 +9,24 @@
 
 - [New specialist architecture](agents/RFS_AGENTIC_ARCHITECTURE.md) — seven engineer/reviewer pairs, Backlog Handoff and compact fresh-context invocation.
 
-- [22 November agentic improvements](agents/RFS_AGENTIC_IMPROVEMENTS_2026-11-22.md) — ordered specialist, reviewer, context and Trello implementation under #58/#68.
 
 - [Current project state](agents/CURRENT_STATE.md) — compact startup index; use targeted tracker/handover reads.
 - [Token optimisation actions](agents/TOKEN_USAGE_OPTIMISATION_ACTIONS.md) — approved context/execution changes and validation status; detailed usage figures remain private.
 - [Workflow improvement findings #68](agents/WORKFLOW_IMPROVEMENT_FINDINGS.md) — per-stage token split of the 27 November Claude Code workflows and where to improve, in order of measured size.
 
 - [RFS Agentic Workflows presentation](presentations/RFS_Agentic_Workflows.html) — recovered HTML presentation updated with the token analyst, workflow usage history and improvement flags.
-- [Agentic development additions](presentations/AGENTIC_DEVELOPMENT_ADDITIONS.md) — proposed presentation content highlighting safeguards, worked examples and results.
 
 - [Dedicated token-usage analyst #68](agents/TOKEN_USAGE_ANALYST.md) — persistent local workflow usage records, task-model routes and evidence-backed improvement flags; execution/coverage limits are explicit.
 
-- [Staff registration usability #69](chatbot/STAFF_REGISTRATION_UX_2026-11-20.md) — active follow-up for clearer review, role labels, password feedback and staff discovery.
 
-- [20 November live model verification](chatbot/MODEL_VERIFICATION_2026-11-20.md) — #54/#55/#65–67 Done after preview/production inference, independent QA, PM acceptance and final navigation checks.
 
-- [AI token efficiency and workflow architecture](agents/TOKEN_EFFICIENCY_WORKFLOW_PLAN.md) — #68 research, measured pilot and Linear/n8n/tool comparison; chatbot release stays first.
+
+- [Archived docs](../archived-docs/README.md) — superseded plans, one-off verifications and historical notes moved out of this folder, with the reason for each.
 
 ## Start here
 
 1. [PRD](product/PRD.md) — the primary product reference: users, outcomes, behaviour, requirements, and open decisions.
-2. [AGENT.md](agents/AGENT.md) — the manager-facing RFS AI and the PM-led sequential specialist framework, with orchestration diagrams and safety boundaries.
+2. [CURRENT_STATE.md](agents/CURRENT_STATE.md) — compact startup index for the project, the RFS AI and the delivery team; read the tracker and handover only as needed.
 3. [DESIGN_SYSTEM.md](design/DESIGN_SYSTEM.md) — the implemented visual language, layout, components, responsive rules, and remaining visual checks.
 4. [ARCHITECTURE.md](architecture/ARCHITECTURE.md) — the overall frontend, API, ML, database, provider, security, and deployment architecture, with data-flow diagrams.
 
@@ -37,16 +34,13 @@ This index stays at the top of `docs/`; all other files are grouped by topic bel
 
 ## Product (`product/`)
 
-- [19 November completion verification](product/IN_REVIEW_COMPLETION_2026-11-19.md) — #29/#56 closure, synthetic #21 expansion, live role checks and QA-account cleanup.
 
 - [PRD](product/PRD.md) — primary product requirements and open decisions.
 - [Improvement tracker](product/IMPROVEMENT_TRACKER.md) — canonical backlog and implementation/release evidence.
 - [Staff and booking chatbot workflow requirements](product/STAFF_AND_BOOKING_WORKFLOW_REQUIREMENTS.md) — PM requirements for #81 (staff registration, organisation, role access) and #82 (chatbot booking creation).
-- [Chatbot self-service by role #85](chatbot/CHATBOT_STAFF_SELF_SERVICE_85_PLAN.md) — plan for staff, supervisors and managers to use documents, payslips and shifts through the chatbot within their permissions.
 - [Holiday requests #88](product/HOLIDAY_REQUESTS_88_PLAN.md) — plan for holiday requests by form or chatbot, with Management approval or rejection with a reason and in-app notifications.
 - [Payment provider research #83](product/PAYMENT_PROVIDER_RESEARCH.md): dated, sourced comparison of Stripe, Adyen, Square and GoCardless for saving a guest card and charging a no-show fee. It recommends a Stripe-hosted setup link for the #82 chatbot. Research only; the PM's policy questions are still open.
 - [MoSCoW priorities](product/MOSCOW_PRIORITIZATION.md) — value ranking of the same 64 tracker items, not another backlog.
-- [Modernization options](product/MODERNIZATION_OPTIONS.md) — options and decision history, not implementation approval.
 
 ## Design (`design/`)
 
@@ -56,30 +50,21 @@ This index stays at the top of `docs/`; all other files are grouped by topic bel
 
 ## Chatbot and AI (`chatbot/`)
 
-- [RFS chatbot architecture](chatbot/RFS%20Chatbot%20Architecture%20Design.md) — protected API/model boundary and remaining safety work for #54–55.
-- [Staff registration and editing in RFS AI](chatbot/STAFF_MANAGEMENT_CHAT_WORKFLOW.md) — proposed delivery features and release gates for #54; the sidebar is not removed yet.
-- [#81 staff registration implementation plan](chatbot/STAFF_REGISTRATION_81_PLAN.md): proposed packages (DB, SEC, BE, FE, BOT, then DB seed) for the new 15-role staff structure, sensitive fields, private document storage and Management-only access. Plan only.
-- [#84 Personal Documents and Payslips plan](product/STAFF_DOCUMENTS_PAYSLIPS_84_PLAN.md): FULL-tier packages (shifts table, own-data endpoints and payslip PDFs, two sections, demo shifts).
-- [Staff conversation verification](chatbot/STAFF_CHAT_VERIFICATION_2026-11-19.md) — current #54 evidence, testing limits and remaining release checks.
-- [Model authentication diagnostics](chatbot/MODEL_AUTH_DIAGNOSTICS.md) — bounded server diagnostics, credential-format handling and the observed inference blocker.
 - [AI-assisted report explanations](chatbot/AI_REPORT_EXPLANATIONS.md) — separate off-by-default pilot and release gates for #52; it is not a report-page action.
 
 ## Architecture and data (`architecture/`)
 
 - [Architecture](architecture/ARCHITECTURE.md) — current frontend, API, ML, database, provider, and deployment boundaries.
-- [Forecast accuracy](architecture/FORECAST_ACCURACY.md) — real versus demo actuals and release gate for #21.
 - [Immutable forecast runs](architecture/FORECAST_RUNS.md) — persisted prediction snapshots and verification for #20.
 - [Saved report history](architecture/REPORT_HISTORY.md) — immutable JSON/PDF/CSV snapshots, retention, access, and verification for #26.
 - [Database migration guide](../supabase/README.md) — schema procedure outside `docs/`; use the tracker for latest live status.
 
 ## Agentic delivery team (`agents/`)
 
-- [Agent guide](agents/AGENT.md) — manager-facing RFS AI and the PM-led specialist framework, with orchestration and safety boundaries.
+- [Current-state index](agents/CURRENT_STATE.md) — current project state, with pointers to the manager-facing RFS AI and delivery-agent boundaries.
 - [Sequential team workflow](agents/RFS_AI_TEAM_WORKFLOW.md) — team-setup record and remaining acceptance proof for #58.
 - [Trello board workflow](agents/TRELLO_BOARD_WORKFLOW.md) — card fields, status mapping, and tracker-first handoff rules for the PM's board.
 - [Context-recovery memo](agents/RFS_CONTEXT_WINDOW_MEMO.md) — proposed startup and continuity specification; installation and fresh-session proof remain under #64.
-- [Codex → Claude Code migration and AI architecture review](agents/CLAUDE_MIGRATION_REVIEW_2026-11-27.md) — runtime migration #72, verification, PM decisions and proposed #73–#75.
-- [Runtime benchmark prompt](agents/RUNTIME_BENCHMARK_PROMPT.md) — controlled Claude Code vs Codex trials on identical tasks: coordinator prompt, task template and analysis rules.
 - [Current handover](agents/CONTEXT_HANDOVER.md) — concise checkpoint for resuming authorised project work; verify it against the tracker and working tree.
 
 ## Research knowledge (`knowledge/`)

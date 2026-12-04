@@ -1,9 +1,9 @@
 # RFS token efficiency and workflow architecture plan
 19 November 2026 · Architecture/research proposal · Backlog #68
 
-**27 November runtime note (#72):** this plan was written for the Codex runtime. The workflow now runs on Claude Code, and token capture reads Claude Code transcripts; see the [token analyst runbook](TOKEN_USAGE_ANALYST.md). The recommendations still apply, but Codex-specific usage and caching statements are historical.
+**27 November runtime note (#72):** this plan was written for the Codex runtime. The workflow now runs on Claude Code, and token capture reads Claude Code transcripts; see the [token analyst runbook](../../docs/agents/TOKEN_USAGE_ANALYST.md). The recommendations still apply, but Codex-specific usage and caching statements are historical.
 
-**20 November implementation checkpoint:** PM selected #68 and requested task-specific models, a dedicated token analyst and per-workflow reports. Local response counters are now available; see [the implementation runbook](TOKEN_USAGE_ANALYST.md). The historical research below remains evidence, not proof of installed integrations or measured savings. All edits now take place directly in the PM’s VS Code checkout.
+**20 November implementation checkpoint:** PM selected #68 and requested task-specific models, a dedicated token analyst and per-workflow reports. Local response counters are now available; see [the implementation runbook](../../docs/agents/TOKEN_USAGE_ANALYST.md). The historical research below remains evidence, not proof of installed integrations or measured savings. All edits now take place directly in the PM’s VS Code checkout.
 
 **Recommendation:** optimize the existing Codex + GitHub + Trello workflow first. Pilot Linear only if coordination remains expensive; pilot n8n only for proven cross-service automation. Add token observability before attributing savings to either. Chatbot #65 → #66 → #67 retains first priority. This report is planning/research, not an installed tool, enabled automation or measured saving.
 

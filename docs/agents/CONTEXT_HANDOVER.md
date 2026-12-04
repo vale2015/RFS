@@ -3,7 +3,7 @@
 ## 2026-12-04 checkpoint: #88 database and backend reviewed; frontend next
 
 - PM rule (4 December, now in CLAUDE.md): split big tasks into small steps, each in a fresh context, time-limited. Stop any local server a reviewer starts.
-- Branch `feat/88-holiday-requests`, nothing committed, nothing applied live. Tracker #88 Partial; Trello #88 IN PROGRESS (no labels).
+- Released at PM request (4 December): main `5fc3f90` (feature commit `3fe7572`). Live Supabase migration 20261204120000 applied (table, RLS on, no client grants, notification CHECK updated); both Vercel production builds deployed; live unauthenticated `GET /api/holiday-requests` returns 401; GitHub Actions migration replay and backend tests passed. No signed-in live check yet. Tracker #88 Partial; Trello #88 IN PROGRESS (no labels).
 - Database (reviewed PASS): migration `20261204120000_holiday_requests_88.sql` (table, checks, overlap exclusion without extensions, RLS, no client grants) plus the `in_app_notifications` event_type CHECK now allowing `holiday_requested` and `holiday_decided` (the one non-additive change; live constraint name confirmed read-only). `verify_holiday_requests.sql` and the CI replay step.
 - Backend (review A, allowance re-review and review B all PASS): `holiday_service.py`, `holiday_controller.py`, `holiday_route.py`, 57 tests in `test_holiday_requests_88.py`; permissions `request_holiday` (all roles) and `decide_holiday_requests` (Management), mirrored in `frontend/src/lib/permissions.js`. 1023 backend tests pass outside `tests/integration` (1040 total; integration needs a DB URL). Real SQL checked on local PGlite (scratchpad harness, not durable).
 - PM decisions applied (plan decisions 6-8): Tuesday to Sunday counted, Mondays not deducted, Monday-only or Monday half day refused; no self-approval (403) and own requests hidden from the Management list; requester never notified of their own request; allowance cumulative by date (days earned by each holiday's last day); dates in Europe/London.
@@ -30,7 +30,7 @@
   - Each of these makes the chatbot ask which staff member is meant.
 - Trello card #91 is in DONE.
 - Not ours:
-  - docs/README.md and the untracked docs/agents/RUNTIME_BENCHMARK_* files come from another session and remain uncommitted.
+  - docs/README.md and the untracked archived-docs/agents/RUNTIME_BENCHMARK_* files come from another session and remain uncommitted.
 - Open (READY): #88, #90 and #89.
 
 ## 2026-12-02 checkpoint: #85 Done
@@ -165,8 +165,8 @@
 ## 24 November - Diagram redesign and agentic documentation
 
 - PM requested every Additional Documentation diagram redesigned and consolidated, then added diagrams explaining all development agents. #70 contains 33 editable diagrams.net/SVG pairs: architecture 9, sequence 8, historical research 8, historical Gantt 1 and agentic development 7. Entry point: [gallery](../diagrams/index.html), [catalogue](../diagrams/README.md).
-- All 34 original images/backups move under docs/diagrams/originals with checked SHA-256 inventory. One ERD backup retains its original local CRLF bytes; archive attributes prevent conversion. Preserve the archive. Research remains historical; current technical diagrams cite the unchanged application baseline and agentic diagrams cite published a272406 definitions.
-- Independent QA passed after one editable-source correction cycle: 33 pairs, 1,174 labels, 289 groups, all 149 relationship arrows attached, independent 298-endpoint movement checks, 388 local links and 34 archive hashes. [Verification](../diagrams/VERIFICATION.md). Native editor roundtrip and live browser interaction remain untested; PM visual acceptance remains open, so #70 is Verify release.
+- All 34 original images/backups move under archived-docs/diagrams/originals with checked SHA-256 inventory. One ERD backup retains its original local CRLF bytes; archive attributes prevent conversion. Preserve the archive. Research remains historical; current technical diagrams cite the unchanged application baseline and agentic diagrams cite published a272406 definitions.
+- Independent QA passed after one editable-source correction cycle: 33 pairs, 1,174 labels, 289 groups, all 149 relationship arrows attached, independent 298-endpoint movement checks, 388 local links and 34 archive hashes. [Verification](../../archived-docs/diagrams/VERIFICATION.md). Native editor roundtrip and live browser interaction remain untested; PM visual acceptance remains open, so #70 is Verify release.
 - The original Windows execution environment became unavailable after final QA. Reviewed sources were retained in a private [review and download page](https://chatgpt.com/space/page_951915d5871881919d16271d9ad4f35d), then recovered for publication. PM explicitly chose GitHub main on 24 November after the automatic upload review requested destination approval. This publication is built on current remote main and preserves its newer unrelated agent/tool/docs work. No synchronization of the now-unavailable Windows checkout is claimed.
 - Git publication/readback is separate from Vercel; no runtime code, Supabase migration, restaurant data or manual deployment changes. Token telemetry was unavailable in the earlier capture; no zero-usage, savings or billing claim is made.
 
@@ -174,7 +174,7 @@
 ## 23 November — agentic source published after repository authorization
 
 - The PM approved installing ChatGPT Codex Connector for only vale2015/RFS. GitHub UI and connector readback verified selected installation 184939334; a branch write succeeded. The previous integration-access blocker is resolved.
-- Reviewed source is on main at [952af98](https://github.com/vale2015/RFS/commit/952af986d11b75423b709201be264fc27144a153). Start with [RFS_AGENTIC_ARCHITECTURE.md](RFS_AGENTIC_ARCHITECTURE.md), then [CURRENT_STATE.md](CURRENT_STATE.md) and [ordered evidence](RFS_AGENTIC_IMPROVEMENTS_2026-11-22.md). The large tracker/handover receive these concise new entries while their original historical bodies are preserved.
+- Reviewed source is on main at [952af98](https://github.com/vale2015/RFS/commit/952af986d11b75423b709201be264fc27144a153). Start with [RFS_AGENTIC_ARCHITECTURE.md](RFS_AGENTIC_ARCHITECTURE.md), then [CURRENT_STATE.md](CURRENT_STATE.md) and [ordered evidence](../../archived-docs/agents/RFS_AGENTIC_IMPROVEMENTS_2026-11-22.md). The large tracker/handover receive these concise new entries while their original historical bodies are preserved.
 - Trello steps 1–5 are applied and independently verified: 68 unchanged numbered cards, 231 assignments, one empty first Open list and six EPICS indexes containing 163 memberships; 74 cards/six lists read back. All 29 workflow tests, 21 additional epic cases and deterministic replay passed. Manual Notes retention is instructions-only evidence. Step-5 comment on [#58](https://trello.com/c/OyAxkOHl) was read back as action 6b04014dcf84b44ec8eb6130.
 - #58 remains Partial for full-team PM acceptance. #68 remains Partial for comparable measured savings, activation and adoption. Usage is unknown, not zero; the existing analyst review is retained without a recursive analysis loop. No Windows checkout, restaurant application, database or manual deployment change is included.
 - Next: independently read back the final published file identities and tracker/handover insertion, keep Trello #58/#68 in progress, and deliver the architecture location and refreshed update package. A Git push does not establish a Vercel deployment.
@@ -218,7 +218,7 @@
 
 - PM requested #69 after a screenshot showed duplicate registration review, ambiguous roles and disabled confirmation without guidance. Highest active chatbot priority; #54/#55/#65–67 remain historically Done.
 - Independent UX pre-review completed; frontend implementation is underway. Use fictional component fixtures for registration visuals and preserve the PM's real pending draft. No live registration, draft cancellation or password change for this UI work.
-- See [scope and verification](../chatbot/STAFF_REGISTRATION_UX_2026-11-20.md). Required sequential next steps: independent QA/UX, then source/build and desktop/320px release checks.
+- See [scope and verification](../../archived-docs/chatbot/STAFF_REGISTRATION_UX_2026-11-20.md). Required sequential next steps: independent QA/UX, then source/build and desktop/320px release checks.
 
 
 ## 20 November final chatbot release closure
@@ -227,7 +227,7 @@
 - Independent navigation QA passed78 tests/lint; prior model QA passed87 tests plus independent live HTTP inference. Coordinator browser production inference passed before this one-line change; unchanged model/API/configuration evidence remains valid.
 - Both b29ca52 production builds are Ready. Desktop/actual320px, keyboard Enter/cancel/Escape focus, retained embedded staff controls, manager recovery access and all12 read-only production checks passed. QA6/8 inactive; no pending draft or extra report save. Viewport restored to1280x720.
 - Weather briefly showed a safe unavailable fallback, then returned current conditions on the final release. No continuous optional-provider availability claim. Chatbot is an intent classifier for existing actions, not general-purpose generation.
-- Final record: [verification](../chatbot/MODEL_VERIFICATION_2026-11-20.md). This chat outputs/rfs67-final-staff-navigation.jpg and rfs67-final-navigation-320.jpg show the result. #68 remains Open/research complete; no new task was picked up. Original checkout should remain clean through Git synchronization, not document copying.
+- Final record: [verification](../../archived-docs/chatbot/MODEL_VERIFICATION_2026-11-20.md). This chat outputs/rfs67-final-staff-navigation.jpg and rfs67-final-navigation-320.jpg show the result. #68 remains Open/research complete; no new task was picked up. Original checkout should remain clean through Git synchronization, not document copying.
 
 ## 20 November chatbot authentication recovery (supersedes earlier model hold)
 
@@ -235,7 +235,7 @@
 - Demo manager sent nearby happenings; assistant returned four events. That phrase is unknown to the deterministic classifier and uses the model-backed route. One harmless live inference; no scoped model-failure logs. #65/#66 Done: independent87 tests plus fresh-session HTTP inference passed; coordinator browser matrix passed. #67 production activation/final acceptance is in progress.
 - Production e4d4d0e builds are Ready; actual inference and all12 read-only smoke checks passed. Optional weather returned its safe unavailable fallback; no continuous weather-availability claim. PM explicitly accepted the tested workflow and authorized final #67 completion on 20 November. Parent #54/#55 stay Partial until the one-line sidebar removal passes independent review and production verification. No QA account was reactivated, no report saved, no schema/model/plan changed. Existing two-report and cleanup limits remain.
 - Original OneDrive checkout is now clean on published main; synchronize accepted updates through Git rather than copying uncommitted documentation into it.
-- See [current verification](../chatbot/MODEL_VERIFICATION_2026-11-20.md). Screenshot: this chat outputs/rfs65-model-success.jpg. Do not repeat old unchanged-auth troubleshooting.
+- See [current verification](../../archived-docs/chatbot/MODEL_VERIFICATION_2026-11-20.md). Screenshot: this chat outputs/rfs65-model-success.jpg. Do not repeat old unchanged-auth troubleshooting.
 
 ## 19 November VS Code checkout reconciliation
 
@@ -244,7 +244,7 @@ The original OneDrive checkout showed 25 Source Control entries across 23 distin
 ## 19 November workflow-efficiency research
 
 - PM requested an architect/AI review of token usage and workflow execution, including Linear/n8n, and instructed committing/pushing the resulting work.
-- #68 is Open: [research and architecture proposal](TOKEN_EFFICIENCY_WORKFLOW_PLAN.md) complete, implementation/measurement not started. Current baseline has no trustworthy per-task token/cost export. Propose compact task packets, evidence reuse and deterministic coordination before optional single-tool pilots.
+- #68 is Open: [research and architecture proposal](../../archived-docs/agents/TOKEN_EFFICIENCY_WORKFLOW_PLAN.md) complete, implementation/measurement not started. Current baseline has no trustworthy per-task token/cost export. Propose compact task packets, evidence reuse and deterministic coordination before optional single-tool pilots.
 - Chatbot #65 → #66 → #67 remains first. No tool installed, account connected, live AI call made, schedule enabled or workflow rules replaced by this research. New tool/cost/backlog migration decisions remain for PM review.
 
 ## 19 November PM priority override

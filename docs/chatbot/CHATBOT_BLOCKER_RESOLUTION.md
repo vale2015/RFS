@@ -2,7 +2,7 @@
 
 PM decision: **19 November 2026 — chatbot delivery takes precedence over every other project task.** Work sequentially through #65 → #66 → #67, under parent #54 and shared foundation #55. Only work necessary to deliver the chatbot safely may interrupt this queue. Other backlog statuses are preserved; this is a priority change, not a claim they are finished.
 
-This is a QUICK planning/backlog update with focused self-checks. Executing the plan requires the existing FULL sequential implementation/independent QA/security/AI/UX gates where relevant. No provider requests, credential changes, new QA accounts, report saves or deployments are performed by this planning update. The PM resumed the configuration step on 20 November and fresh-preview inference passed; #65/#66/#67 and parents #54/#55 are now Done after PM acceptance and final production checks. See [current verification](MODEL_VERIFICATION_2026-11-20.md).
+This is a QUICK planning/backlog update with focused self-checks. Executing the plan requires the existing FULL sequential implementation/independent QA/security/AI/UX gates where relevant. No provider requests, credential changes, new QA accounts, report saves or deployments are performed by this planning update. The PM resumed the configuration step on 20 November and fresh-preview inference passed; #65/#66/#67 and parents #54/#55 are now Done after PM acceptance and final production checks. See [current verification](../../archived-docs/chatbot/MODEL_VERIFICATION_2026-11-20.md).
 
 ## Ordered work packages
 
@@ -45,4 +45,4 @@ Trello queue: [#65 authentication](https://trello.com/c/Ppb8CHd2) → [#66 live 
 
 #52 AI-assisted report explanations remains a separate off-by-default pilot. It follows core chatbot completion unless the PM reprioritizes it; this plan does not enable it. #21/#29/#56 remain Done, and genuine forecast validation stays under #61 after chatbot priority.
 
-Current baseline: application published through [PR #21](https://github.com/vale2015/RFS/pull/21); [verification record](STAFF_CHAT_VERIFICATION_2026-11-19.md); [safe model diagnostics](MODEL_AUTH_DIAGNOSTICS.md). Planning creates no new successful inference evidence. See the canonical [tracker](../product/IMPROVEMENT_TRACKER.md) and [priority order](../product/MOSCOW_PRIORITIZATION.md).
+Current baseline: application published through [PR #21](https://github.com/vale2015/RFS/pull/21); [verification record](../../archived-docs/chatbot/STAFF_CHAT_VERIFICATION_2026-11-19.md); [safe model diagnostics](../../archived-docs/chatbot/MODEL_AUTH_DIAGNOSTICS.md). Planning creates no new successful inference evidence. See the canonical [tracker](../product/IMPROVEMENT_TRACKER.md) and [priority order](../product/MOSCOW_PRIORITIZATION.md).
