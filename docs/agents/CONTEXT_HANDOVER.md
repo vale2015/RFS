@@ -1,5 +1,23 @@
 # RFS current handover
 
+## 2026-12-04 checkpoint: #91 Verify release
+
+- #91 is in Verify release and needs PM acceptance. It adds a chatbot answer for Management on a named person's missing documents, with a Personal Documents link that preselects the person through ?staff=<id>.
+- Delivery:
+  - Main is at 657ea60; the feature commit is 9a4cd8c. There is no migration.
+  - Both Vercel production builds succeeded.
+  - Live checks with the three demo logins passed on 4 December.
+  - RFS-BOT-REVIEW passed after the PM approved extra fix cycles. The name finders now share one never-a-name check, and a role word in front of a name is dropped.
+- Minor gaps, with no data exposure:
+  - commas around a name;
+  - two-word job titles such as head chef;
+  - a "my colleague asked" follow-on clause.
+  - Each of these makes the chatbot ask which staff member is meant.
+- Trello card #91 is in IN REVIEW.
+- Not ours:
+  - docs/README.md and the untracked docs/agents/RUNTIME_BENCHMARK_* files come from another session and remain uncommitted.
+- Open (READY): #88, #90 and #89.
+
 ## 2026-12-02 checkpoint: #85 Done
 
 - #85 chatbot self-service is Done (PM accepted). Main af17451, no migration; reviews: backend, chatbot (two rework cycles), security (two Lows accepted as #90 and #91), frontend (one rework cycle). The chatbot now opens for every role; Staff and Supervisor get only their own payslips, shifts, missing documents and a Personal Documents link.
