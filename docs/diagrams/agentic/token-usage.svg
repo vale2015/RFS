@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
-<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="799" viewBox="0 0 1400 799" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1055" viewBox="0 0 1400 1055" role="img" aria-labelledby="title desc">
   <title id="title">Token-usage analysis</title>
-  <desc id="desc">One stable workflow ID joins collection, a single analyst review and the final refreshed record. Shows measured fields, data minimisation, missing coverage and what the workflow can establish.</desc>
+  <desc id="desc">One stable workflow ID joins collection, a single analyst review and the final refreshed record. Also shows the planned automatic #96 loop (step 1 built). Shows measured fields, data minimisation, missing coverage and what the workflow can establish.</desc>
   <defs>
     <marker id="arrow14685C" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 z" fill="#14685C" />
@@ -19,8 +19,8 @@
       <path d="M 0 0 L 10 5 L 0 10 z" fill="#425F62" />
     </marker>
   </defs>
-  <rect width="1400" height="799" fill="#F9FBF9" />
-  <rect x="0" y="0" width="12" height="799" rx="0" fill="#14685C" stroke="none" stroke-width="1.4" />
+  <rect width="1400" height="1055" fill="#F9FBF9" />
+  <rect x="0" y="0" width="12" height="1055" rx="0" fill="#14685C" stroke="none" stroke-width="1.4" />
   <text x="54" y="46.28" fill="#14685C" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" text-anchor="start">RFS  /  DEVELOPMENT WORKFLOW</text>
   <text x="54" y="101.28" fill="#142F35" font-family="Arial, Helvetica, sans-serif" font-size="42" font-weight="700" text-anchor="start">Token-usage analysis</text>
   <text x="55" y="146.48" fill="#425F62" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="400" text-anchor="start">One stable workflow ID joins collection, a single analyst review and the final refreshed record.</text>
@@ -73,4 +73,41 @@
   <text x="73" y="732.44" fill="#14685C" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="700" text-anchor="start">EVIDENCE LIMITS</text>
   <text x="282" y="732.96" fill="#142F35" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="400" text-anchor="start">Unavailable counters remain unknown. Comparable measured workflows are needed to claim savings. Token counts do</text>
   <text x="282" y="755.96" fill="#142F35" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="400" text-anchor="start">not establish subscription charges.</text>
+  <text x="54" y="828" fill="#14685C" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="700" text-anchor="start">AUTOMATIC LOOP (#96) · after every engineer or reviewer run</text>
+  <polyline points="54,844 1346,844" stroke-width="1" stroke-linejoin="round" fill="none" stroke="#B7CAC6" />
+  <rect x="54" y="868" width="244" height="150" rx="8" fill="#FFFFFF" stroke="#B7CAC6" stroke-width="1.4" stroke-dasharray="6 4" />
+  <text x="70" y="894" fill="#14685C" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="700" text-anchor="start">HOOK · PLANNED</text>
+  <text x="70" y="924" fill="#142F35" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="700" text-anchor="start">Measure every run</text>
+  <text x="70" y="952" fill="#425F62" font-family="Arial, Helvetica, sans-serif" font-size="15.5" font-weight="400" text-anchor="start">Fires when an engineer</text>
+  <text x="70" y="973" fill="#425F62" font-family="Arial, Helvetica, sans-serif" font-size="15.5" font-weight="400" text-anchor="start">or reviewer finishes;</text>
+  <text x="70" y="994" fill="#425F62" font-family="Arial, Helvetica, sans-serif" font-size="15.5" font-weight="400" text-anchor="start">never blocks the session.</text>
+  <rect x="316" y="868" width="244" height="150" rx="8" fill="#E7F4EF" stroke="#14685C" stroke-width="1.4" />
+  <text x="332" y="894" fill="#14685C" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="700" text-anchor="start">BUILT · STEP 1</text>
+  <text x="332" y="924" fill="#142F35" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="700" text-anchor="start">Cost and gates</text>
+  <text x="332" y="952" fill="#425F62" font-family="Arial, Helvetica, sans-serif" font-size="15.5" font-weight="400" text-anchor="start">API-price estimate; each</text>
+  <text x="332" y="973" fill="#425F62" font-family="Arial, Helvetica, sans-serif" font-size="15.5" font-weight="400" text-anchor="start">gate is pass, fail or</text>
+  <text x="332" y="994" fill="#425F62" font-family="Arial, Helvetica, sans-serif" font-size="15.5" font-weight="400" text-anchor="start">unknown, with a fix.</text>
+  <rect x="578" y="868" width="244" height="150" rx="8" fill="#FFFFFF" stroke="#B7CAC6" stroke-width="1.4" stroke-dasharray="6 4" />
+  <text x="594" y="894" fill="#14685C" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="700" text-anchor="start">ANALYST · PLANNED</text>
+  <text x="594" y="924" fill="#142F35" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="700" text-anchor="start">Propose fixes</text>
+  <text x="594" y="952" fill="#425F62" font-family="Arial, Helvetica, sans-serif" font-size="15.5" font-weight="400" text-anchor="start">Haiku reviews counters</text>
+  <text x="594" y="973" fill="#425F62" font-family="Arial, Helvetica, sans-serif" font-size="15.5" font-weight="400" text-anchor="start">after every run: up to</text>
+  <text x="594" y="994" fill="#425F62" font-family="Arial, Helvetica, sans-serif" font-size="15.5" font-weight="400" text-anchor="start">three ranked fixes.</text>
+  <rect x="840" y="868" width="244" height="150" rx="8" fill="#FFFFFF" stroke="#B7CAC6" stroke-width="1.4" stroke-dasharray="6 4" />
+  <text x="856" y="894" fill="#14685C" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="700" text-anchor="start">SELF-FIX · PLANNED</text>
+  <text x="856" y="924" fill="#142F35" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="700" text-anchor="start">Trial an allowed fix</text>
+  <text x="856" y="952" fill="#425F62" font-family="Arial, Helvetica, sans-serif" font-size="15.5" font-weight="400" text-anchor="start">Starts after 2 failing</text>
+  <text x="856" y="973" fill="#425F62" font-family="Arial, Helvetica, sans-serif" font-size="15.5" font-weight="400" text-anchor="start">comparable runs; judged</text>
+  <text x="856" y="994" fill="#425F62" font-family="Arial, Helvetica, sans-serif" font-size="15.5" font-weight="400" text-anchor="start">over the next 3 runs.</text>
+  <rect x="1102" y="868" width="244" height="150" rx="8" fill="#FFFFFF" stroke="#B7CAC6" stroke-width="1.4" stroke-dasharray="6 4" />
+  <text x="1118" y="894" fill="#14685C" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="700" text-anchor="start">OUTCOME · PLANNED</text>
+  <text x="1118" y="924" fill="#142F35" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="700" text-anchor="start">Keep or roll back</text>
+  <text x="1118" y="952" fill="#425F62" font-family="Arial, Helvetica, sans-serif" font-size="15.5" font-weight="400" text-anchor="start">Logged and reported to</text>
+  <text x="1118" y="973" fill="#425F62" font-family="Arial, Helvetica, sans-serif" font-size="15.5" font-weight="400" text-anchor="start">the PM. Never changes</text>
+  <text x="1118" y="994" fill="#425F62" font-family="Arial, Helvetica, sans-serif" font-size="15.5" font-weight="400" text-anchor="start">review, tests or models.</text>
+  <polyline points="298,943 316,943" stroke-width="2.5" stroke-linejoin="round" fill="none" stroke="#14685C" marker-end="url(#arrow14685C)" />
+  <polyline points="560,943 578,943" stroke-width="2.5" stroke-linejoin="round" fill="none" stroke="#14685C" marker-end="url(#arrow14685C)" />
+  <polyline points="822,943 840,943" stroke-width="2.5" stroke-linejoin="round" fill="none" stroke="#14685C" marker-end="url(#arrow14685C)" />
+  <polyline points="1084,943 1102,943" stroke-width="2.5" stroke-linejoin="round" fill="none" stroke="#14685C" marker-end="url(#arrow14685C)" />
+  <text x="54" y="1048" fill="#425F62" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="400" text-anchor="start">Solid box: built and reviewed (step 1). Dashed: planned. Status and evidence live in tracker #96.</text>
 </svg>

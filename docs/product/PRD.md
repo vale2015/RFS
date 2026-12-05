@@ -353,7 +353,7 @@ Priority definitions: **Must** is necessary for the product's core purpose, **Sh
 - Critical authenticated journeys should have integration or end-to-end coverage.
 - Database changes should use reviewed, repeatable migrations with rollback guidance.
 - Frontend and backend deployment configuration must be documented and reproducible.
-- AI-assisted delivery should stay cost-aware: each engineer and reviewer run is measured against per-role token gates, with an API-price estimate and a self-fixing loop limited to allowlisted settings that never weakens review, tests or security ([#96 workflow](../agents/TOKEN_SELF_FIX_WORKFLOW_96.md)). This governs the development process, not the restaurant app.
+- AI-assisted delivery should stay cost-aware: each engineer and reviewer run is measured against per-role token gates, with an API-price estimate and a self-fixing loop limited to allowlisted settings that never weakens review, tests or security ([optimisation actions](../agents/TOKEN_USAGE_OPTIMISATION_ACTIONS.md), action 14). This governs the development process, not the restaurant app.
 
 ## 12. Dependencies and integrations
 

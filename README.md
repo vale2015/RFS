@@ -91,7 +91,7 @@ The board uses READY (not picked up), IN PROGRESS (work under way), IN REVIEW (r
 
 ## AI delivery cost control (#68, #96)
 
-Every delivery workflow uses tokens. The project measures them locally from Claude Code transcripts (counters only, never prompts or content) and checks them against per-role gates drawn from the [optimisation actions](docs/agents/TOKEN_USAGE_OPTIMISATION_ACTIONS.md). Costs are shown as an **API-price estimate, not the subscription charge**. Task [#96](docs/agents/TOKEN_SELF_FIX_WORKFLOW_96.md) makes this automatic and self-fixing:
+Every delivery workflow uses tokens. The project measures them locally from Claude Code transcripts (counters only, never prompts or content) and checks them against per-role gates drawn from the [optimisation actions](docs/agents/TOKEN_USAGE_OPTIMISATION_ACTIONS.md). Costs are shown as an **API-price estimate, not the subscription charge**. Task [#96](docs/agents/TOKEN_USAGE_OPTIMISATION_ACTIONS.md) makes this automatic and self-fixing:
 
 ```mermaid
 flowchart LR
@@ -109,7 +109,7 @@ flowchart LR
   B --> PM
 ```
 
-The loop may change only allowlisted settings: packet and handoff limits, tool allowlists, effort for backlog and analyst roles, and how the coordinator batches its checks. It can never remove independent review, tests or security checks, change engineer or reviewer models, push to `main` or touch production. **Status:** step 1 (measure, cost, gates, fixes) is built and reviewed; the hook, trial engine, committed history and live check are planned. See the [#96 workflow diagram](docs/agents/TOKEN_SELF_FIX_WORKFLOW_96.md).
+The loop may change only allowlisted settings: packet and handoff limits, tool allowlists, effort for backlog and analyst roles, and how the coordinator batches its checks. It can never remove independent review, tests or security checks, change engineer or reviewer models, push to `main` or touch production. **Status:** step 1 (measure, cost, gates, fixes) is built and reviewed; the hook, trial engine, committed history and live check are planned. See the [token-usage diagram](docs/diagrams/agentic/token-usage.svg) and [optimisation actions](docs/agents/TOKEN_USAGE_OPTIMISATION_ACTIONS.md) action 14.
 
 ## Research knowledge workflow
 

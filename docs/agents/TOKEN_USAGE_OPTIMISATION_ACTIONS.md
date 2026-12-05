@@ -19,5 +19,28 @@ The private quantified analysis is in `.workflow-usage/TOKEN_OPTIMISATION_ANALYS
 | 11 | Backlog packet supplies the exact tracker row text and evidence to add; keep tracker rows short ([findings](WORKFLOW_IMPROVEMENT_FINDINGS.md) item 3). | Adopted 27 November (PM approved; rfs68-actions11-12, independent review passed); measurement pending. Evidence: backlog step took 8–21 responses and 9–26% of input, growing to 146k context. Success check: backlog stage at most 8 responses and under 10% of workflow input. **Measured 30 November (rfs8-api-limits):** backlog steps took 9 and 12 responses (target at most 8: not met); backlog share of workflow input about 5% (target under 10%: met). |
 | 12 | Coordinator runs only its own publication checks (commit, push, remote, deployment) in one batched command, relying on the reviewer for verification ([findings](WORKFLOW_IMPROVEMENT_FINDINGS.md) item 4). | Adopted 27 November (PM approved; rfs68-actions11-12, independent review passed); measurement pending. Evidence: 10–12 root read/search and 6–10 git/Vercel calls per delivery workflow. Success check: root tool calls per delivery workflow under 12. **Measured 30 November (rfs8-api-limits, approximate, split by time window):** about 49 root tool calls in the first #8 workflow (including triage, Trello pickup, one packet rebuild, token capture and analyst) and about 10–15 in the QUICK follow-up; target under 12 not met for the STANDARD workflow. Root share was 47.0% after the first workflow and about 57% for the whole continued session, supporting fresh root sessions per workflow. |
 | 13 | Give the six team-registry engineer profiles (frontend, backend, database, AI chatbot, automation, security) an explicit `tools:` allowlist (follow-up to action 10; [findings](WORKFLOW_IMPROVEMENT_FINDINGS.md) item 1). | Trial implemented 30 November (PM approved): each profile gains `tools: Read, Edit, Write, Grep, Glob, Bash, PowerShell, Skill, ToolSearch, TaskStop`; no connector tools, because none of the six implementation skills instructs connector use (the database skill names Supabase only in its description and requires local migration checks). Model, effort, name and description unchanged; reviewer, backlog, token-analyst, architect, generic engineer and UI&UX profiles unchanged. Evidence: unrestricted engineers still start at about 50k input per response (actions 10 measurement). Measurement pending. Success check: engineer first-response input well below 50k in the next fresh-session workflow with checks still completing. |
+| 14 | Always-on per-run token gates with a self-fixing loop (tracker #96, PM-requested 5 December). After every engineer and reviewer run a `SubagentStop` hook measures the run, records tokens and an API-price estimate (not a subscription charge), checks per-role gates and gets a fix proposal from the Haiku analyst. When the same gate fails on 2 comparable runs, an allowlisted fix is trialled, judged over the next 3 runs, and kept or rolled back. | Step 1 built and independently reviewed 5 December (`tools/workflow_usage/run.mjs`, `gates.json`; 41/41 tests). Hook, trial engine, committed history and live check planned. Success check: every engineer and reviewer run gets a record with no manual step, and each trial ends kept or rolled back with before and after figures. |
+
+## Automatic loop and self-fix limits (#96)
+
+The planned loop appears as the bottom band of the [token-usage diagram](../diagrams/agentic/token-usage.svg) ([edit](../diagrams/agentic/token-usage.drawio)).
+
+- **Gates** (`tools/workflow_usage/gates.json`) read pass, fail or unknown. If coverage is not fully observed, every gate reads unknown.
+  - Engineer and reviewer: a first-response input limit, and average input under 200k.
+  - Backlog: at most 8 responses, and under 10% of the workflow's input.
+  - Coordinator: under 50% root share. Root tool calls (action 12) always read unknown, because token counters can't measure them.
+- **Prices** (USD per million tokens) come from the Claude API model table of 3 November 2026: Opus 5.5 $4/$20, Sonnet 5.5 $2/$10, Haiku 5.5 $0.10/$0.50 (input/output). Cache writes are 1.25× input and cache reads 0.1× input.
+- **May change automatically:**
+  - packet and handoff word limits;
+  - engineer and reviewer `tools:` allowlists;
+  - backlog and analyst effort;
+  - exact-row backlog packets;
+  - batched coordinator checks.
+- **Never automatic (always the PM):** removing or skipping independent review, tests or security checks; changing engineer or reviewer models; pushing to `main`; production data or deployments. A proposal outside the allowlist waits for the PM.
+- **Open PM points:**
+  1. Should the hook also cover backlog and coordinator runs?
+  2. Should the analyst run after every run, or only when a gate fails?
+  3. Each fix needs at least 5 comparable runs.
+  4. A `tools:` change takes effect only in a new session.
 
 Do not add a paid integration or migrate the backlog just to collect counters already available locally. Reassess external tools only if a measured coordination need remains. No integration, permission weakening, lifecycle hook or background schedule is introduced by this change.

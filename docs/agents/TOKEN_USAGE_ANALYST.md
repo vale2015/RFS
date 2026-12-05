@@ -67,6 +67,21 @@ The coordinator is instructed to perform this reporting step for project workflo
 
 Local transcript formats can change between Claude Code releases. The report remains schema version 1, with source `claude_code_transcript_usage`. History still accepts earlier `codex_rollout_token_usage_record` ledger entries, so existing baselines survive. Keep the parser tests and coverage warnings current when upgrading. Codex and Claude Code records come from different tokenizers and harnesses, so do not use pre-migration Codex records as a like-for-like baseline for Claude workflows.
 
+## Functional analysis (5 December 2026)
+
+Live check on 5 December: normal capture and same-ID refresh worked. An overlapping window with a new ID is refused, which is intended. A leftover lock blocks capture until it is removed by hand. A wrong session ID exits successfully and records an empty "unavailable" run. 24/24 tests passed.
+
+Gaps, now addressed by tracker #96:
+
+- **A.** Cloud sessions lose `.workflow-usage/`, so baselines never accumulate.
+- **B.** The analyst brief drops per-role (`by_thread`) figures.
+- **C.** Activation is manual.
+- **D.** This runbook uses Windows and PowerShell wording.
+- **E.** Independent review of the #72 migration is still open.
+- **F.** No flag covers per-role start-up cost.
+
+See [optimisation actions](TOKEN_USAGE_OPTIMISATION_ACTIONS.md) action 14.
+
 ## Verification checkpoint
 
 Claude Code migration (27 November 2026, #72): the collector, capture and history tests were rewritten against Claude Code transcript fixtures. These cover main and subagent files, multi-line response deduplication, prompt scoping, synthetic records, copied transcripts, junction containment and CLI privacy. With the packet and board tests, 53 tests run: 52 pass and 1 symlink test is skipped on this Windows host. A live capture of this session was run locally (counts not recorded here). Independent review is pending.
