@@ -1,4 +1,4 @@
-import { lstat, readFile, readdir } from 'node:fs/promises';
+import { lstat, readFile, readdir, rename, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -160,6 +160,89 @@ export async function captureRun({ transcriptDir = defaultTranscriptDir(), sessi
     cost: estimateCost(thread.by_model, gateConfig),
   };
   record.gates = evaluateGates(record, gateConfig);
+  record.fixes = proposeFixes(record.gates, gateConfig);
+  return record;
+}
+
+const stateName = 'coordinator-state.json';
+
+async function readCoordinatorState(stateDir) {
+  let lastUntil = 0;
+  let sequence = 0;
+  try {
+    const state = JSON.parse(await readFile(join(stateDir, stateName), 'utf8'));
+    const last = Date.parse(state?.last_until);
+    if (Number.isFinite(last) && Number.isInteger(state.sequence) && state.sequence >= 0) {
+      lastUntil = last;
+      sequence = state.sequence;
+    }
+  } catch { /* first turn or unreadable state */ }
+  // Self-heal: a stored record newer than the state (state write lost) wins, so the sequence never collides.
+  try {
+    const numbers = (await readdir(stateDir)).map(name => /^coordinator-(\d{4,})\.json$/.exec(name)?.[1]).filter(Boolean).map(Number);
+    const top = Math.max(0, ...numbers);
+    if (top > sequence) {
+      const stored = JSON.parse(await readFile(join(stateDir, 'coordinator-' + String(top).padStart(4, '0') + '.json'), 'utf8'));
+      const end = Date.parse(stored?.window?.end);
+      sequence = top;
+      if (Number.isFinite(end)) lastUntil = Math.max(lastUntil, end);
+    }
+  } catch { /* no records yet */ }
+  return { lastUntil: new Date(lastUntil).toISOString(), sequence };
+}
+
+// Persist the window end so the next coordinator turn starts where this one stopped.
+export async function saveCoordinatorState(stateDir, record) {
+  const target = join(stateDir, stateName);
+  const temp = target + '.' + process.pid + '.tmp';
+  await writeFile(temp, JSON.stringify({ last_until: record.window.end, sequence: record.sequence }) + '\n', { mode: 0o600 });
+  await rename(temp, target);
+}
+
+// Root-thread counters for the turn since the previous coordinator record of this session.
+// Returns null when the window has no usage. Does not write the state; call saveCoordinatorState after the record is stored.
+export async function captureCoordinatorTurn({ transcriptDir = defaultTranscriptDir(), sessionId, stateDir, gatesPath, config, until = new Date().toISOString() } = {}) {
+  if (typeof sessionId !== 'string' || !uuidPattern.test(sessionId)) throw new Error('A valid session UUID is required.');
+  if (typeof stateDir !== 'string' || !stateDir) throw new Error('A state directory is required.');
+  const gateConfig = config ?? await loadGates(gatesPath);
+  const session = sessionId.toLowerCase();
+  const state = await readCoordinatorState(stateDir);
+  if (Date.parse(until) <= Date.parse(state.lastUntil)) return null;
+  const report = await collectUsage({ transcriptDir, rootThreadId: session, since: state.lastUntil, until, detail: true });
+  const thread = report.by_thread.find(row => row.thread_id === session);
+  if (!thread || thread.response_count === 0 || !thread.totals.total_tokens) return null;
+  const { totals, response_count: count } = thread;
+  const known = value => typeof value === 'number';
+  const windowInput = report.totals.input_tokens;
+  const metrics = {
+    first_response_input_tokens: thread.first_response_input_tokens,
+    average_input_tokens: known(totals.input_tokens) ? Math.round(totals.input_tokens / count) : null,
+    response_count: count,
+    share_of_workflow_input: known(totals.input_tokens) && known(windowInput) && windowInput > 0
+      ? Math.round(totals.input_tokens / windowInput * 10000) / 10000 : null,
+    root_tool_calls: null,
+  };
+  const record = {
+    schema_version: 1,
+    source: usageSource,
+    kind: 'coordinator_turn',
+    root_thread_id: session,
+    thread_id: session,
+    profile: 'coordinator',
+    role: 'coordinator',
+    sequence: state.sequence + 1,
+    window: { start: state.lastUntil, end: new Date(until).toISOString() },
+    coverage: report.coverage.status,
+    response_count: count,
+    models: thread.by_model.map(row => row.model),
+    totals,
+    metrics,
+    workflow_input_tokens: windowInput,
+    cost: estimateCost(thread.by_model, gateConfig),
+  };
+  // The root-share gate is a workflow-level gate: a single turn cannot be judged, so report unknown and keep the metric.
+  record.gates = evaluateGates(record, gateConfig).map(gate => gate.id === 'coordinator_root_share'
+    ? { ...gate, value: null, status: 'unknown', evidence: gate.evidence + ' Workflow-level gate; judged on the workflow aggregate, not on a single turn.' } : gate);
   record.fixes = proposeFixes(record.gates, gateConfig);
   return record;
 }

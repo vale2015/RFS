@@ -1,5 +1,18 @@
 # RFS current handover
 
+## 2026-12-05 checkpoint: #96 step 2b reviewed (coordinator Stop hook and headless analyst); step 3 next
+
+- Step 2b (FULL, RFS-AUTO / RFS-AUTO-REVIEW, rfs96-step2b-stop-analyst): review PASS on attempt 2, no blocking defects. Attempt 1 found 4 defects (tests could start a real analyst; stuck coordinator state; timeout waited for grandchildren; per-turn use of a workflow-level gate), all fixed.
+- Changed files: `tools/workflow_usage/run.mjs` (`captureCoordinatorTurn`, window self-healing), `hook.mjs`, `hook.test.mjs`, new `analyst.mjs` (counters-only brief, `claude -p --agent rfs-token-analyst --output-format json --no-session-persistence`, recursion guard, off switch, one analysis per record, 180 s process-group kill), `.claude/settings.json` (async Stop hook).
+- Checks: 61/61 tests plain and with `RFS_TOKEN_HOOK=1`; a PATH sentinel proved tests reach no real `claude`.
+- Live evidence: per-turn records reconcile exactly with the session (7,057,218 input tokens, 49 responses); nine real Haiku analyst reviews written, counters only, no hook errors; hook exits in about 45 ms while the analyst runs.
+- Coordinator decision: the 50% coordinator root-share gate is workflow-level, so per-turn records show it unknown; the aggregate is judged in step 4.
+- Low follow-up risks: two Stop hooks within about 30 ms can mis-save the window (create records exclusively); a damaged top coordinator record makes later turns return exists; `handleHook` launches the real analyst unless a test stubs launch.
+- Tracker #96 stays Partial. Step 2 complete; acceptance items 1, 3 and 4 now have live evidence, but #96 is not Done (steps 3–5 and PM acceptance remain).
+- Changes are not committed or pushed in this checkpoint. The coordinator will commit on branch `claude/issue-96-step-2-9qhglb` and merge to `main`.
+- Trello card #96 is handled by the coordinator (connector tools unavailable to this specialist); not attempted here.
+- Next: step 3 trial and rollback engine (allowlisted tunables only, per the PM 2026-12-05 self-fix decisions), then step 4 committed storage, brief and docs, and step 5 live verification.
+
 ## 2026-12-05 checkpoint: #96 step 2a reviewed (hook and stale-lock recovery); step 2b next (fresh session)
 
 - Step 2a (FULL, RFS-AUTO / RFS-AUTO-REVIEW, rfs96-step2a-hook): review PASS, no blocking defects. Changed files: `tools/workflow_usage/hook.mjs`, `hook.test.mjs`, `capture.mjs` (stale-lock recovery), `.claude/settings.json` (SubagentStop hook only). Committed on branch `claude/issue-96-step-2-9qhglb` and merged to main (see git log).

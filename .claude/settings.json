@@ -11,6 +11,18 @@
           }
         ]
       }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/tools/workflow_usage/hook.mjs\"",
+            "async": true,
+            "timeout": 60
+          }
+        ]
+      }
     ]
   }
 }
