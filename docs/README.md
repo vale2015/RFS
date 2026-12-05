@@ -16,6 +16,7 @@
 
 - [RFS Agentic Workflows presentation](presentations/RFS_Agentic_Workflows.html) — recovered HTML presentation updated with the token analyst, workflow usage history and improvement flags.
 
+- [Token analyst workflow analysis #68](agents/TOKEN_ANALYST_WORKFLOW_ANALYSIS.md) — how capture, history flags and the analyst subagent fit together, with gaps and proposed follow-ups.
 - [Dedicated token-usage analyst #68](agents/TOKEN_USAGE_ANALYST.md) — persistent local workflow usage records, task-model routes and evidence-backed improvement flags; execution/coverage limits are explicit.
 
 
