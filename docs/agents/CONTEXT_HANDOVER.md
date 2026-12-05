@@ -1,5 +1,14 @@
 # RFS current handover
 
+## 2026-12-05 checkpoint: #96 always-on token cost gates; step 1 of 5 reviewed (continue in a fresh session)
+
+- PM request: after every engineer and reviewer subagent run, automatically capture that run, record tokens plus a labelled API-price estimate, evaluate per-role gates and propose a fix. PM decisions: Haiku analyst after every run; tokens + API estimate; counters-only records committed under `docs/agents/usage/`.
+- Step 1 done (FULL, RFS-AUTO / RFS-AUTO-REVIEW, passed on attempt 3; 41/41 tests): `tools/workflow_usage/run.mjs`, `gates.json`, `run.test.mjs`, `usage.mjs` `detail` option. Session branch `ccr-779cf729-1cpxan`; not on main; nothing wired.
+- Step 2 next: project `SubagentStop` hook in `.claude/settings.json` calling a hook script that reads the hook JSON (session id, agent id, agent type, transcript path), skips non engineer/reviewer roles and runs when `RFS_TOKEN_HOOK` is set (recursion guard), runs `run.mjs`, never blocks or fails the session, recovers a stale capture lock, and errors visibly on a missing transcript. Verify the hook input field names against current Claude Code docs first. Analyst call: headless `claude -p` with the `rfs-token-analyst` agent on the brief, background/async.
+- PM 2026-12-05: self-fix loop with auto-trial/auto-rollback approved. Allowlisted tunables only (packet/handoff limits, engineer/reviewer tool allowlists, backlog/analyst effort, exact-row backlog packets, batched coordinator checks); trigger after 2 failing comparable runs; judge over next 3; revert and record if not met. Never auto: review/test/security removal, engineer/reviewer models, main, production. New step 3 = trial/rollback engine; former steps 3-4 become 4-5.
+- Step 4: committed counters-only records in `docs/agents/usage/`, per-role brief, docs/skill updates. Step 5: live engineer+reviewer workflow check.
+- Backlog handoff and Trello sync for #96 not run yet (tracker updated directly; status Partial).
+
 ## 2026-12-04 checkpoint: #88 P5 released; Verify release, live checks partly done
 
 - Git main `a12b07d` (merge `f307f09`); both Vercel production builds READY for `a12b07d`; no migration since `5fc3f90`.

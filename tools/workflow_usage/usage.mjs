@@ -271,7 +271,7 @@ function aggregate(responses) {
 }
 
 export async function collectUsage({ transcriptDir = defaultTranscriptDir(), rootThreadId,
-  since, until = new Date().toISOString(), turnId } = {}) {
+  since, until = new Date().toISOString(), turnId, detail = false } = {}) {
   const rootId = uuid(rootThreadId);
   if (rootId === null) throw new Error('A valid root session UUID is required.');
   const normalizedTurnId = turnId === undefined ? undefined : uuid(turnId);
@@ -311,7 +311,16 @@ export async function collectUsage({ transcriptDir = defaultTranscriptDir(), roo
   for (const thread of family) {
     const { relevant, observed } = await scanThread(thread, root, scope, coverage);
     if (!relevant && thread.id !== rootId) continue;
-    byThread.push({ thread_id: thread.id, parent_thread_id: thread.parent, ...aggregate(observed) });
+    const ordered = detail ? [...observed].sort((a, b) => a.date - b.date) : observed;
+    byThread.push({
+      thread_id: thread.id, parent_thread_id: thread.parent, ...aggregate(observed),
+      // Opt-in per-run detail: input of the earliest response, for start-up cost gates.
+      ...(detail ? {
+        first_response_input_tokens: ordered[0]?.totals.input_tokens ?? null,
+        by_model: [...new Set(observed.map(response => response.model))].sort()
+          .map(model => ({ model, ...aggregate(observed.filter(response => response.model === model)) })),
+      } : {}),
+    });
     if (!observed.length) coverage.threads_without_usage++;
     for (const response of observed) {
       allResponses.push(response);

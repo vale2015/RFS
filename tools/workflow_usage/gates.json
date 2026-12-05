@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "price_label": "API-price estimate, not a subscription charge",
+  "prices_note": "USD per million tokens from the Claude API model table as of 2026-11-03. cache_write is derived as 1.25x input (5-minute TTL). The Haiku cache_read figure is derived as 0.1x input. Haiku long-prompt pricing (over 100k tokens) is not modelled. Models absent here yield a null estimate.",
+  "prices_usd_per_million": {
+    "claude-opus-5-5": { "input": 4, "cache_write": 5, "cache_read": 0.20, "output": 20 },
+    "claude-sonnet-5-5": { "input": 2, "cache_write": 2.5, "cache_read": 0.10, "output": 10 },
+    "claude-haiku-5-5": { "input": 0.10, "cache_write": 0.125, "cache_read": 0.01, "output": 0.50 }
+  },
+  "role_by_profile": {
+    "rfs-backlog-handoff": "backlog",
+    "coordinator": "coordinator",
+    "root": "coordinator",
+    "rfs-engineer": "engineer",
+    "rfs-reviewer": "reviewer",
+    "rfs-ux-reviewer": "reviewer"
+  },
+  "role_by_suffix": {
+    "-engineer": "engineer",
+    "-designer": "engineer",
+    "-reviewer": "reviewer"
+  },
+  "gates": {
+    "engineer": [
+      { "id": "engineer_first_response_input", "action": 13, "metric": "first_response_input_tokens", "op": "max", "threshold": 30000,
+        "evidence": "Action 13: engineer first-response input well below the 50k unrestricted baseline." },
+      { "id": "engineer_average_input", "action": 7, "metric": "average_input_tokens", "op": "lt", "threshold": 200000,
+        "evidence": "Action 7: average input per response under 200k." }
+    ],
+    "reviewer": [
+      { "id": "reviewer_first_response_input", "action": 10, "metric": "first_response_input_tokens", "op": "max", "threshold": 25000,
+        "evidence": "Action 10: restricted reviewers started at about 17k against 50k unrestricted." },
+      { "id": "reviewer_average_input", "action": 7, "metric": "average_input_tokens", "op": "lt", "threshold": 200000,
+        "evidence": "Action 7: average input per response under 200k." }
+    ],
+    "backlog": [
+      { "id": "backlog_first_response_input", "action": 10, "metric": "first_response_input_tokens", "op": "max", "threshold": 30000,
+        "evidence": "Action 10: restricted backlog handoff started at about 25.6k." },
+      { "id": "backlog_response_count", "action": 11, "metric": "response_count", "op": "max", "threshold": 8,
+        "evidence": "Action 11: backlog stage at most 8 responses." },
+      { "id": "backlog_workflow_share", "action": 11, "metric": "share_of_workflow_input", "op": "lt", "threshold": 0.10,
+        "evidence": "Action 11: backlog stage under 10% of workflow input." }
+    ],
+    "coordinator": [
+      { "id": "coordinator_root_share", "action": 7, "metric": "share_of_workflow_input", "op": "lt", "threshold": 0.50,
+        "evidence": "Action 7: root share of workflow input under 50%." },
+      { "id": "coordinator_root_tool_calls", "action": 12, "metric": "root_tool_calls", "op": "lt", "threshold": 12, "measurable": false,
+        "unknown_reason": "usage counters record token totals per response, not tool calls, and reading tool content is not permitted.",
+        "evidence": "Action 12: root tool calls under 12 per workflow." },
+      { "id": "coordinator_average_input", "action": 7, "metric": "average_input_tokens", "op": "lt", "threshold": 200000,
+        "evidence": "Action 7: average input per response under 200k." }
+    ]
+  },
+  "fixes": {
+    "engineer_first_response_input": { "action": "Confirm the engineer profile has an explicit tools: allowlist and trim the task packet to needed files only.", "success_check": "Engineer first-response input at or below 30000 in the next fresh-session workflow." },
+    "engineer_average_input": { "action": "Split the task into smaller steps with fresh contexts; avoid broad file dumps.", "success_check": "Average input per response under 200000." },
+    "reviewer_first_response_input": { "action": "Check the reviewer profile tools: allowlist and shorten the packet briefing.", "success_check": "Reviewer first-response input at or below 25000." },
+    "reviewer_average_input": { "action": "Read bounded excerpts and focused tests instead of whole files.", "success_check": "Average input per response under 200000." },
+    "backlog_first_response_input": { "action": "Keep the backlog profile tools: allowlist and supply exact tracker row text in the packet.", "success_check": "Backlog first-response input at or below 30000." },
+    "backlog_response_count": { "action": "Supply exact tracker row text and evidence in the packet so the step edits once without searching.", "success_check": "Backlog stage at most 8 responses." },
+    "backlog_workflow_share": { "action": "Shorten tracker rows and the packet; batch the tracker edit.", "success_check": "Backlog share of workflow input under 10%." },
+    "coordinator_root_share": { "action": "Keep the root to triage, commit/push and handoff; batch git and deployment checks in one guarded command; start a fresh root session per workflow.", "success_check": "Root share of workflow input under 50%." },
+    "coordinator_average_input": { "action": "Checkpoint the handover and continue in a fresh root session.", "success_check": "Average input per response under 200000." }
+  }
+}
