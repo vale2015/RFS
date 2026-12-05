@@ -1,6 +1,6 @@
 # RFS — Restaurant Forecasting System
 
-RFS is a single-restaurant dissertation prototype for planning services. It combines bookings, short-term demand forecasts, staffing guidance, saved management reports, and selected external context in a role-protected web app. Forecasts and financial figures are decision support, not guaranteed outcomes or accounting statements.
+RFS is a single-restaurant dissertation prototype for planning services. It combines bookings, short-term demand forecasts, staffing guidance, saved management reports, staff records (documents, payslips and holiday requests), and a permission-aware RFS AI assistant in a role-protected web app. Forecasts and financial figures are decision support, not guaranteed outcomes or accounting statements.
 
 The [Product Requirements Document](docs/product/PRD.md) is the main product reference. The [improvement tracker](docs/product/IMPROVEMENT_TRACKER.md) is the source of truth for delivery and verification status; a deployed feature is not automatically marked Done.
 
@@ -8,12 +8,14 @@ The [Product Requirements Document](docs/product/PRD.md) is the main product ref
 
 - Dashboard: the calendar sits below Settings in the sidebar, defaults to the current Europe/London day, and opens a selected-day view immediately. The page shows observed and predicted covers, staffing and revenue estimates, and accessible charts.
 - Bookings and forecasts: the Add Booking form separates required service details from optional guest details; protected booking changes update daily demand. Reservation Forecast presents seven- or ten-day estimates with closure context and a daily table. Staffing Forecast presents recommended department and role levels with estimated labour costs from a saved run—not a rota or actual sales. Immutable runs preserve earlier predictions. Forecast Accuracy compares eligible pre-service predictions with manually entered served covers; its separate demo sample is explicitly synthetic.
-- Staff and settings: managers can currently administer staff accounts from the sidebar page or the protected in-chat workspace. Settings combines own-account fields with manager-authorized Staffing Rules. Supervisors can use operational views but cannot administer accounts; staff can access their own profile.
+- Staff and settings: staff are organised as Front of house, Kitchen and Management. Management registers staff through RFS AI, including personal and employment details and document uploads, and users are redirected by role after sign-in ([#81](docs/product/IMPROVEMENT_TRACKER.md), Done). Management can also administer accounts from the sidebar page. Settings combines own-account fields with manager-authorized Staffing Rules.
+- Documents, payslips and holidays: each staff member can view or download their own documents and monthly sample payslips in the browser, and Management can see everyone's ([#84](docs/product/IMPROVEMENT_TRACKER.md), [#87](docs/product/IMPROVEMENT_TRACKER.md), Done). Payslips are demonstration documents, not real PAYE/NI calculations. Every employee can request a holiday through a form or the chatbot; Management approves, or rejects with a reason, and the requester is notified ([#88](docs/product/HOLIDAY_REQUESTS_88_PLAN.md), **Verify release**: live, PM checks still running).
 - Reports: the Reports page is **view-only** for saved snapshots. The manager-only RFS AI assistant generates, saves, retrieves, and downloads reports as PDF or CSV through protected APIs. Reports contain aggregate operational data, not customer names or booking notes.
-- RFS AI: its launcher sits below the left navigation. On desktop the chat opens as a left dock and shifts the page rather than covering it; on smaller screens it stays in flow. It shows restaurant weather when opened and accepts typed requests for events, bookings/forecasts, reports, and a protected in-chat Staff Management workspace. Suggested prompts fill the composer but do not send a request automatically. Cloudflare Workers AI/Qwen classifies ambiguous requests when configured; explicit supported requests use deterministic routing. The model does not authorize actions or receive raw staff records.
-- Notifications: a real, recipient-scoped inbox shows completed report-save events with unread/read state. Weather and event-provider failures do not block core forecasting or reports.
+- RFS AI: its launcher sits below the left navigation. On desktop the chat opens as a left dock and shifts the page rather than covering it; on smaller screens it stays in flow. Every signed-in role can use it, but what it does depends on the user's permissions: staff and supervisors get their own documents, payslips, shifts and holiday requests; Management gets bookings and forecasts, reports, staff registration and management, and any staff member's records ([#85](docs/product/IMPROVEMENT_TRACKER.md), Done). Suggested prompts fill the composer but do not send a request automatically. Cloudflare Workers AI/Qwen classifies ambiguous requests when configured; explicit supported requests use deterministic routing. The model does not authorize actions or receive raw staff records.
+- Notifications: a recipient-scoped inbox, with unread and read state, shows completed report saves and holiday-request events.
+- Removed and faster: weather and local events were removed at the PM's request ([#86](docs/product/IMPROVEMENT_TRACKER.md), Done). Login to dashboard was sped up by moving both Vercel projects to Frankfurt (fra1), next to the database, reusing backend database connections and removing a duplicate session check ([#92](docs/product/IMPROVEMENT_TRACKER.md), Done).
 
-The approved next staff workflow will let a manager register or edit an account through a typed conversation, with secure password capture, exact-account review, explicit confirmation, and retry-safe execution. **It is not implemented yet.** Staff Management stays in the sidebar until those journeys and the other in-chat actions pass release checks. See the [staff-in-chat delivery plan (archived)](archived-docs/chatbot/STAFF_MANAGEMENT_CHAT_WORKFLOW.md) and [#54](docs/product/IMPROVEMENT_TRACKER.md).
+**Next on the backlog (Open):** a weekly rota page for every role (#93), a holiday overlap warning for Management (#94), email notifications (#89) and chatbot booking creation, which waits for the payment-provider choice (#82, #83). The UI/UX redesign (#57) is in **Verify release** pending the PM's signed-in checks. The [tracker](docs/product/IMPROVEMENT_TRACKER.md) is authoritative.
 
 The app has **no POS integration**. Booking totals are not actual guests served; genuine forecast accuracy requires a completed service and a manually recorded actual. Current release and acceptance gaps are recorded under [#21 (archived forecast-accuracy note)](archived-docs/architecture/FORECAST_ACCURACY.md), [#54–55](docs/product/IMPROVEMENT_TRACKER.md), and [#57](docs/design/RFS_UI_UX_REDESIGN_PLAN.md).
 
@@ -86,6 +88,28 @@ flowchart LR
 ```
 
 The board uses READY (not picked up), IN PROGRESS (work under way), IN REVIEW (release checks or acceptance pending), and DONE (fully tested and accepted). Deferred task #5 stays off the board by PM choice. Each numbered card has a description and acceptance criteria. See the [board workflow](docs/agents/TRELLO_BOARD_WORKFLOW.md), [current-state index](docs/agents/CURRENT_STATE.md), and [team workflow](docs/agents/RFS_AI_TEAM_WORKFLOW.md) for handoff requirements. The team configuration is still **Partial** under tracker #58: a real feature has exercised the sequential handoff, but explicit PM acceptance of that full process is not recorded. A role never grants permission to merge to `main`, deploy, or change production data without PM approval.
+
+## AI delivery cost control (#68, #96)
+
+Every delivery workflow uses tokens. The project measures them locally from Claude Code transcripts (counters only, never prompts or content) and checks them against per-role gates drawn from the [optimisation actions](docs/agents/TOKEN_USAGE_OPTIMISATION_ACTIONS.md). Costs are shown as an **API-price estimate, not the subscription charge**. Task [#96](docs/agents/TOKEN_SELF_FIX_WORKFLOW_96.md) makes this automatic and self-fixing:
+
+```mermaid
+flowchart LR
+  R[Engineer or reviewer run ends] --> H[Hook: measure the run]
+  H --> G{Per-role gates}
+  G -->|pass| L[(Counters-only record)]
+  G -->|fail| F[Rule-based fix + Haiku analyst]
+  F --> L
+  L --> T{Same gate failed on 2 comparable runs?}
+  T -->|yes| X[Trial an allowlisted fix]
+  X --> M{Success check met over the next 3 runs?}
+  M -->|yes| K[Keep]
+  M -->|no| B[Roll back and record]
+  K --> PM[PM report]
+  B --> PM
+```
+
+The loop may change only allowlisted settings: packet and handoff limits, tool allowlists, effort for backlog and analyst roles, and how the coordinator batches its checks. It can never remove independent review, tests or security checks, change engineer or reviewer models, push to `main` or touch production. **Status:** step 1 (measure, cost, gates, fixes) is built and reviewed; the hook, trial engine, committed history and live check are planned. See the [#96 workflow diagram](docs/agents/TOKEN_SELF_FIX_WORKFLOW_96.md).
 
 ## Research knowledge workflow
 

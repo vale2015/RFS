@@ -4,17 +4,32 @@
 |---|---|
 | Product | RFS — Restaurant Forecasting System |
 | Document status | Living product baseline; implementation status and release evidence live in the [improvement tracker](IMPROVEMENT_TRACKER.md) |
-| Version | 1.3 |
-| Date | 6 November 2026 |
+| Version | 1.4 |
+| Date | 5 December 2026 |
 | Product owner | Valerio Gerardi |
 | Primary users | Independent restaurant managers, supervisors, and staff |
 | Platforms | Responsive web application; separate Next.js and Flask services |
 
 This is the **primary product reference** for user needs, current behaviour, requirements, and open decisions. The [current-state index](../agents/CURRENT_STATE.md) summarises the current delivery state and team workflow; the [design system](../design/DESIGN_SYSTEM.md) describes the implemented visual language; the [architecture guide](../architecture/ARCHITECTURE.md) maps the technical components and data flows. The [improvement tracker](IMPROVEMENT_TRACKER.md), not this PRD, is authoritative for acceptance, tests, Git, database, and deployment status.
 
+## Revision 1.4 summary (5 December 2026)
+
+Changes since 1.3. The [tracker](IMPROVEMENT_TRACKER.md) remains authoritative for status and evidence.
+
+| Change | Tracker | Status |
+| --- | --- | --- |
+| Staff organisation (Front of house, Kitchen, Management); chatbot staff registration with personal, employment and document details; role-based redirect | #81 | Done |
+| Personal Documents and Payslips (own for staff, all for Management; sample payslips); in-browser viewing | #84, #87 | Done |
+| RFS AI for every role, scoped by permission (own documents, payslips, shifts; Management lookups) | #85, #91 | Done |
+| Weather and local events removed | #86 | Done |
+| Holiday requests with Management approval or rejection with a reason, plus notifications | #88 | Verify release |
+| Faster login: fra1 region, connection reuse, single session check | #92 | Done |
+| Weekly rota (#93), holiday overlap warning (#94), email notifications (#89), chatbot booking (#82) | — | Open |
+| AI delivery cost control: per-run token gates and a self-fixing loop for the development workflow (not an app feature) | #68, #96 | Partial |
+
 ## 1. Executive summary
 
-RFS is a decision-support application for small independent restaurants. It consolidates bookings, short-term demand forecasts, staffing recommendations, labour-cost projections, local weather, nearby events, and management reporting in one authenticated workspace.
+RFS is a decision-support application for small independent restaurants. It consolidates bookings, short-term demand forecasts, staffing recommendations, labour-cost projections, management reporting, and staff records (documents, payslips and holiday requests) in one authenticated workspace.
 
 The product addresses a common operational problem: restaurant managers must make staffing and purchasing decisions using fragmented booking information, personal judgement, and limited visibility of factors that affect demand. RFS converts historical and upcoming booking data into actionable forecasts and staffing guidance while preserving a clear human decision point.
 
@@ -22,7 +37,7 @@ The current product is an academic prototype and dissertation deliverable. This 
 
 ## 2. Product vision
 
-Enable an independent restaurant manager to prepare for each service with greater confidence by turning booking, historical demand, staffing-cost, weather, and local-event data into a simple operational plan.
+Enable an independent restaurant manager to prepare for each service with greater confidence by turning booking, historical demand, and staffing-cost data into a simple operational plan.
 
 ## 3. Problem statement
 
@@ -85,7 +100,7 @@ The supervisor prepares or runs individual services but should not manage accoun
 
 Key needs:
 
-- view bookings, forecasts, reports, weather, and local events;
+- view bookings, forecasts and reports, and their own documents, payslips, shifts and holiday requests;
 - prepare service-level staffing decisions;
 - access only the functions permitted by their role.
 
@@ -106,7 +121,7 @@ Key needs:
 - **Explain uncertainty:** estimates, missing context, closures, and provider failures must be visible.
 - **Least-privilege access:** every protected operation must be enforced by the backend, not only hidden in the interface.
 - **Operational clarity:** screens should prioritise what the user needs for the next service.
-- **Graceful degradation:** optional weather or event-provider failures must not block core forecasts and reports.
+- **Graceful degradation:** an optional provider failure, such as the AI classifier, must not block core forecasts and reports.
 
 ## 7. Scope
 
@@ -121,11 +136,12 @@ Key needs:
 - seven- and ten-day Random Forest demand forecasts;
 - staffing recommendations and estimated labour costs;
 - configurable staffing rules and operational staff roles;
-- current and forecast weather for the configured restaurant location;
-- nearby concerts, general events, and sports discovery;
+- staff organisation by Front of house, Kitchen and Management, with chatbot registration including employment details and document uploads (#81);
+- Personal Documents and monthly sample Payslips, own for staff and all for Management, with in-browser viewing (#84, #87);
+- holiday requests with Management approval or rejection with a reason (#88, Verify release);
 - immutable saved report history, with report generation, saving, retrieval, and PDF/CSV downloads in the manager assistant; the Reports page itself is view-only;
 - immutable forecast runs and a forecast-accuracy view with clearly separated demo data; genuine completed-service comparison remains to be verified;
-- manager-only assistant for weather, local events, reports, and protected staff workflows; a recipient-scoped in-app notification inbox;
+- RFS AI assistant for every role, scoped by permission: own records for staff and supervisors; bookings, forecasts, reports and staff workflows for Management (#85); a recipient-scoped in-app notification inbox. Weather and local events were removed (#86);
 - application and database health endpoints.
 
 ### 7.2 Recommended next scope
@@ -134,7 +150,8 @@ Key needs:
 2. Add period comparison for saved reports and forecasts.
 3. Complete the assistant's authenticated, privacy, rate-limit, and staff-write safety checks.
 4. Evaluate opt-in operational briefings, scenarios, and recommendations after the current flows are reliable.
-5. Personal shift viewing and staff availability.
+5. Weekly rota page for every role (#93) and a holiday overlap warning for Management (#94).
+6. Email notifications (#89) and chatbot booking creation once the payment provider is chosen (#82, #83).
 
 ### 7.3 Out of scope for the current product
 
@@ -153,9 +170,11 @@ The visible sidebar contains Dashboard, Bookings, Reservation Forecast, Staffing
 
 Add Booking separates required service fields (date, time, positive whole-number party size, and booking type) from optional guest name and notes. Reservation Forecast presents a 7/10-day estimate with closure context and a day-by-day table. Staffing Forecast shows recommended department/role counts and estimated labour cost from a saved run, not a rota or actual sales. These interfaces still have signed-in visual and functional acceptance gaps recorded in the tracker.
 
-RFS AI is manager-only. Its launcher is below the left navigation. On desktop, the conversation opens as a left dock and moves the page aside rather than obscuring it; at smaller widths it stays in normal flow. It greets the manager, shows current restaurant weather on open, and accepts typed requests. Suggested prompts may prefill the composer but never submit or mutate data automatically. The assistant can retrieve local events, bookings/forecast summaries, and fresh or saved reports; report generation, saving, history retrieval, and PDF/CSV downloads happen in chat. The Reports page only lists and displays saved snapshots. Staff Management remains both a sidebar page and a protected workspace inside chat; account changes are completed through secure forms and confirmation, not autonomous model actions.
+RFS AI is available to every signed-in role; its intents are filtered by the user's permissions (#85). Its launcher is below the left navigation. On desktop, the conversation opens as a left dock and moves the page aside rather than obscuring it; at smaller widths it stays in normal flow. It greets the user and accepts typed requests. Suggested prompts may prefill the composer but never submit or mutate data automatically. For Management, the assistant can retrieve bookings/forecast summaries and fresh or saved reports; report generation, saving, history retrieval, and PDF/CSV downloads happen in chat. The Reports page only lists and displays saved snapshots. Staff Management remains both a sidebar page and a protected workspace inside chat; account changes are completed through secure forms and confirmation, not autonomous model actions.
 
-**Approved next workflow (planned, not yet live):** remove the Staff Management sidebar entry once managers can complete registration and editing conversationally inside RFS AI, with secure password capture, exact-account review, explicit confirmation, protected execution, and retry safety. Other current staff-account actions must remain accessible in the bot. Keep the guarded direct route initially as a recovery path. See the [staff-in-chat delivery plan (archived)](../../archived-docs/chatbot/STAFF_MANAGEMENT_CHAT_WORKFLOW.md); the [tracker](IMPROVEMENT_TRACKER.md) records implementation and release state.
+**Update (5 December 2026):** chatbot staff registration is live under #81 (Done); check the tracker before treating the sidebar-removal step below as complete.
+
+**Approved next workflow (original plan):** remove the Staff Management sidebar entry once managers can complete registration and editing conversationally inside RFS AI, with secure password capture, exact-account review, explicit confirmation, protected execution, and retry safety. Other current staff-account actions must remain accessible in the bot. Keep the guarded direct route initially as a recovery path. See the [staff-in-chat delivery plan (archived)](../../archived-docs/chatbot/STAFF_MANAGEMENT_CHAT_WORKFLOW.md); the [tracker](IMPROVEMENT_TRACKER.md) records implementation and release state.
 
 The application remains a single-restaurant prototype. Currency, dates, observed versus estimated values, missing data, and demo forecast-accuracy fixtures must be labelled honestly. The [redesign plan](../design/RFS_UI_UX_REDESIGN_PLAN.md) records implementation decisions; the [tracker](IMPROVEMENT_TRACKER.md) records what remains unverified.
 
@@ -189,8 +208,8 @@ Priority definitions: **Must** is necessary for the product's core purpose, **Sh
 |---|---|---|---|
 | DASH-01 | Must | The dashboard summarises recent demand and financial indicators. | Cards and charts use current backend data and expose loading, empty, and failure states. |
 | DASH-02 | Must | Users can select a planning date used across relevant dashboard views. | Navigation preserves the selected date where required. |
-| DASH-03 | Should | Managers can check weather for the configured restaurant location through RFS AI. | Weather is labelled by date/location and a provider failure does not block other dashboard content. |
-| DASH-04 | Should | Managers can retrieve nearby events through RFS AI. | Results are normalised, deduplicated, linked to their source, and limited to the configured radius when coordinates are available. |
+| DASH-03 | Removed | ~~Managers can check weather through RFS AI.~~ | Removed by PM decision on 2 December 2026 (#86). |
+| DASH-04 | Removed | ~~Managers can retrieve nearby events through RFS AI.~~ | Removed by PM decision on 2 December 2026 (#86). |
 
 ### 8.4 Demand forecasting
 
@@ -217,7 +236,7 @@ Priority definitions: **Must** is necessary for the product's core purpose, **Sh
 |---|---|---|---|
 | RPT-01 | Must | Managers can generate a management report through RFS AI for a selected date and forecast horizon. | The in-chat result includes summary, financials, booking mix, daily forecasts, insights, and warnings; the Reports page remains view-only. |
 | RPT-02 | Must | Reports can be downloaded as PDF and Excel-compatible CSV. | Downloaded figures match the on-screen canonical report; files contain no customer names, notes, passwords, tokens, or provider payloads. |
-| RPT-03 | Must | Optional provider failures do not prevent report generation. | Weather or event failures produce a visible warning while core forecast and financial sections remain available. |
+| RPT-03 | Must | Optional provider failures do not prevent report generation. | Weather and event sections were removed (#86); any remaining optional failure produces a visible warning while core forecast and financial sections remain available. |
 | RPT-04 | Should | Authorised users can view previously saved immutable reports. | The view-only Reports page lists and opens stored snapshots; the manager assistant handles save, retrieval, and download without duplicating sensitive raw data. |
 | RPT-05 | Should | Users can compare two periods. | The product shows changes in covers, booking mix, labour cost, revenue estimate, and forecast accuracy using consistent definitions. |
 
@@ -233,8 +252,8 @@ Priority definitions: **Must** is necessary for the product's core purpose, **Sh
 
 | ID | Priority | Requirement | Acceptance criteria |
 |---|---|---|---|
-| CHAT-01 | Should | Managers can use RFS AI from the left sidebar without losing sight of the page. | Typed requests, weather-on-open, focus/close behaviour, responsive layout, and role denial work; suggested prompts only prefill. |
-| CHAT-02 | Should | The assistant can retrieve events, bookings/forecasts, and generate, save, find, view, or download reports through protected APIs. | Results come from application data, state date/source and unavailable conditions, and do not navigate away or fabricate totals. |
+| CHAT-01 | Should | Managers can use RFS AI from the left sidebar without losing sight of the page. | Typed requests, focus/close behaviour, responsive layout, and role denial work; suggested prompts only prefill. |
+| CHAT-02 | Should | The assistant can retrieve bookings/forecasts, and generate, save, find, view, or download reports through protected APIs. | Results come from application data, state date/source and unavailable conditions, and do not navigate away or fabricate totals. |
 | CHAT-03 | Must for staff writes | Staff actions use the existing protected workspace. | A manager reviews the exact account/action, confirms writes, receives failure feedback, and cannot repeat a mutation unintentionally; durable idempotency and complete live testing remain open. |
 | CHAT-04 | Must for model use | AI may classify ambiguous intent but cannot authorize or execute a write. | The Next.js server sends only bounded non-secret text to Cloudflare Workers AI; allowlisted routing and Flask permissions remain authoritative. Privacy, usage limits, and live-model evaluation are required before declaring the pilot complete. |
 | CHAT-05 | Must for staff writes | All existing Staff Management actions are available inside the protected chat workspace. | Managers can search/filter/view, register, edit permitted identity or role fields, suspend, deactivate, reactivate, and issue reset links without leaving chat; each write shows the exact target and values for explicit review, rechecks permissions, and is safe under retries. There is no delete or rota/time-attendance action. |
@@ -247,7 +266,7 @@ Priority definitions: **Must** is necessary for the product's core purpose, **Sh
 ### 9.1 Prepare for next week's services
 
 1. The manager signs in and selects a planning date.
-2. They review the dashboard summary and booking trend, and can ask RFS AI for weather and local events.
+2. They review the dashboard summary and booking trend, and can ask RFS AI for bookings, forecasts and reports.
 3. They open the reservation forecast and review expected covers and closure days.
 4. They open the staff forecast and review department, role, and cost recommendations.
 5. They apply judgement to any event, weather, or business context not captured by the model.
@@ -310,13 +329,12 @@ Priority definitions: **Must** is necessary for the product's core purpose, **Sh
 ### 11.2 Performance
 
 - Primary dashboard data should normally become usable within three seconds on a typical broadband connection, excluding a cold start.
-- Cached weather and event data should avoid unnecessary external API calls.
 - A management report should normally preview or download within ten seconds.
 - Booking mutations should return a clear result without requiring a full page reload.
 
 ### 11.3 Reliability and resilience
 
-- Core booking, demand, staffing, and reporting functions must not depend on optional weather or event providers.
+- Core booking, demand, staffing, and reporting functions must not depend on optional providers such as the AI classifier.
 - Provider errors must be isolated and displayed as warnings.
 - Database mutations must avoid partial booking/aggregate updates.
 - Production errors should be logged with correlation information while excluding sensitive data.
@@ -335,6 +353,7 @@ Priority definitions: **Must** is necessary for the product's core purpose, **Sh
 - Critical authenticated journeys should have integration or end-to-end coverage.
 - Database changes should use reviewed, repeatable migrations with rollback guidance.
 - Frontend and backend deployment configuration must be documented and reproducible.
+- AI-assisted delivery should stay cost-aware: each engineer and reviewer run is measured against per-role token gates, with an API-price estimate and a self-fixing loop limited to allowlisted settings that never weakens review, tests or security ([#96 workflow](../agents/TOKEN_SELF_FIX_WORKFLOW_96.md)). This governs the development process, not the restaurant app.
 
 ## 12. Dependencies and integrations
 
@@ -343,10 +362,6 @@ Priority definitions: **Must** is necessary for the product's core purpose, **Sh
 | Supabase PostgreSQL | Users, bookings, features, settings, rules, and forecasts | Core product unavailable; show a safe service error |
 | Vercel frontend | Next.js UI and BFF routes | Web application unavailable |
 | Vercel backend | Flask API and ML/report execution | Protected data functions unavailable |
-| Open-Meteo | Restaurant weather | Hide context or show warning; preserve core functions |
-| Ticketmaster | Nearby events | Preserve results from other providers and show warning if appropriate |
-| Skiddle | Nearby events | Preserve results from other providers and show warning if appropriate |
-| TheSportsDB | Sports fixtures | Preserve results from other providers and show warning if appropriate |
 | Cloudflare Workers AI | Optional classification of ambiguous manager-chat requests | Explicit supported requests still work deterministically; model failure returns a safe fallback |
 
 ## 13. Analytics and instrumentation
@@ -361,7 +376,6 @@ Recommended events:
 - forecast requested, completed, or failed;
 - staffing forecast requested and completed;
 - report previewed or downloaded by format;
-- event/weather provider succeeded, failed, or served cached data;
 - alert viewed or acknowledged;
 - model retraining initiated, completed, rejected, or failed (applies only if in-app retraining is added later; it is currently an offline maintainer step).
 
@@ -371,7 +385,7 @@ Each event should include timestamp, authorised user identifier where appropriat
 
 ### Phase 1 — Current MVP stabilisation
 
-- maintain the existing dashboard, booking, forecast, staffing, reporting, event, weather, and account features;
+- maintain the existing dashboard, booking, forecast, staffing, reporting, staff-records and account features;
 - complete automated tests for permission boundaries and booking-to-demand synchronisation;
 - add production observability and documented operational recovery procedures;
 - validate accessibility and responsive behaviour.
