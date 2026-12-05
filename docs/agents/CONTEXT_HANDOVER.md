@@ -1,5 +1,15 @@
 # RFS current handover
 
+## 2026-12-05 checkpoint: #96 step 2a reviewed (hook and stale-lock recovery); step 2b next (fresh session)
+
+- Step 2a (FULL, RFS-AUTO / RFS-AUTO-REVIEW, rfs96-step2a-hook): review PASS, no blocking defects. Changed files: `tools/workflow_usage/hook.mjs`, `hook.test.mjs`, `capture.mjs` (stale-lock recovery), `.claude/settings.json` (SubagentStop hook only). Committed on branch `claude/issue-96-step-2-9qhglb` and merged to main (see git log).
+- Checks: `node --test tools/workflow_usage/*.test.mjs` 48/48 pass (rerun by the coordinator). Reviewer checked real engineer, reviewer and backlog runs (one record each, exit 0, under 60 ms), repeat and concurrent captures (one file), skipped roles and the recursion guard, failure paths (exit 1, one stderr line, `hook-errors.jsonl`), and lock recovery. The hook fired live for the engineer run.
+- Minor gaps: transcript path confined to the transcript root, not the project folder; a resumed subagent keeps its first record; a lock over 10 minutes is broken even if its owner is alive.
+- Tracker #96 stays Partial, with step 2 split into 2a (done) and 2b (next). Trello card #96 created in IN PROGRESS by the coordinator (the backlog profile's Trello tool names did not match this session's connector) with one handoff comment.
+- Live evidence: the hook fired automatically for all three runs of this workflow (engineer 7 responses, ~$0.27 API estimate, gates pass; reviewer 20 responses, ~$0.75, pass; backlog 12 responses, ~$0.013, 2 gates failed: over 8 responses and over 10% workflow share, the latter measured against the whole session, a known gap). Records stay in ignored `.workflow-usage/runs/` until step 4.
+- Follow-up: `rfs-backlog-handoff` lists `mcp__claude_ai_Trello__*` tools but this cloud session exposes `mcp__Trello__*`; Trello actions fell back to the coordinator.
+- Next (2b, fresh session): coordinator Stop-hook capture grouped by workflow ID, and the headless Haiku `rfs-token-analyst` launch after each measured run. Steps 3–5 remain open. Acceptance and PM decisions are unchanged.
+
 ## 2026-12-05 checkpoint: #96 always-on token cost gates; step 1 of 5 reviewed (continue in a fresh session)
 
 - PM request: after every engineer and reviewer subagent run, automatically capture that run, record tokens plus a labelled API-price estimate, evaluate per-role gates and propose a fix. PM decisions: Haiku analyst after every run; tokens + API estimate; counters-only records committed under `docs/agents/usage/`.

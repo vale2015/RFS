@@ -1,4 +1,5 @@
-import { lstat, mkdir, open, rm } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { link, lstat, mkdir, open, readFile, rename, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -21,11 +22,58 @@ async function checkPath(path, expectedType) {
   if (!valid) throw new Error('A capture output path is occupied by an incompatible file, directory or link.');
 }
 
-async function lockStore(store) {
+export const staleLockMs = 10 * 60 * 1000;
+
+function pidAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code !== 'ESRCH';
+  }
+}
+
+// A lock is stale when older than ten minutes or when the pid it records is no longer running.
+async function lockIsStale(path, now) {
+  const details = await lstat(path);
+  if (!details.isFile()) return false;
+  if (now - details.mtimeMs > staleLockMs) return true;
+  const text = (await readFile(path, 'utf8').catch(() => '')).trim();
+  return /^\d{1,10}$/.test(text) && Number(text) > 0 && !pidAlive(Number(text));
+}
+
+// Move a stale lock aside atomically; put it back if another writer's live lock was swapped in meanwhile.
+async function recoverStaleLock(lockPath, now) {
+  try {
+    if (!await lockIsStale(lockPath, now)) return false;
+    const aside = lockPath + '.stale-' + randomUUID();
+    await rename(lockPath, aside);
+    if (await lockIsStale(aside, now)) {
+      await rm(aside, { force: true });
+      return true;
+    }
+    await link(aside, lockPath).catch(() => {});
+    await rm(aside, { force: true });
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+async function lockStore(store, now = Date.now()) {
+  const lockPath = join(store, lockName);
   try {
     await checkPath(store, 'directory');
     await mkdir(store, { recursive: true, mode: 0o700 });
-    return await open(join(store, lockName), 'wx', 0o600);
+    let handle;
+    try {
+      handle = await open(lockPath, 'wx', 0o600);
+    } catch (error) {
+      if (error.code !== 'EEXIST' || !await recoverStaleLock(lockPath, now)) throw error;
+      handle = await open(lockPath, 'wx', 0o600);
+    }
+    await handle.writeFile(String(process.pid)).catch(() => {});
+    return handle;
   } catch (error) {
     if (error.code === 'EEXIST') throw new Error('The capture store is locked by another capture or an interrupted run.');
     if (!error.code) throw error;
