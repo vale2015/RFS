@@ -73,13 +73,13 @@
   <text x="73" y="732.44" fill="#14685C" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="700" text-anchor="start">EVIDENCE LIMITS</text>
   <text x="282" y="732.96" fill="#142F35" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="400" text-anchor="start">Unavailable counters remain unknown. Comparable measured workflows are needed to claim savings. Token counts do</text>
   <text x="282" y="755.96" fill="#142F35" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="400" text-anchor="start">not establish subscription charges.</text>
-  <text x="54" y="828" fill="#14685C" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="700" text-anchor="start">AUTOMATIC LOOP (#96) · after every engineer or reviewer run</text>
+  <text x="54" y="828" fill="#14685C" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="700" text-anchor="start">AUTOMATIC LOOP (#96) · after every engineer, reviewer, backlog and coordinator run</text>
   <polyline points="54,844 1346,844" stroke-width="1" stroke-linejoin="round" fill="none" stroke="#B7CAC6" />
   <rect x="54" y="868" width="244" height="150" rx="8" fill="#FFFFFF" stroke="#B7CAC6" stroke-width="1.4" stroke-dasharray="6 4" />
   <text x="70" y="894" fill="#14685C" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="700" text-anchor="start">HOOK · PLANNED</text>
   <text x="70" y="924" fill="#142F35" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="700" text-anchor="start">Measure every run</text>
-  <text x="70" y="952" fill="#425F62" font-family="Arial, Helvetica, sans-serif" font-size="15.5" font-weight="400" text-anchor="start">Fires when an engineer</text>
-  <text x="70" y="973" fill="#425F62" font-family="Arial, Helvetica, sans-serif" font-size="15.5" font-weight="400" text-anchor="start">or reviewer finishes;</text>
+  <text x="70" y="952" fill="#425F62" font-family="Arial, Helvetica, sans-serif" font-size="15.5" font-weight="400" text-anchor="start">Fires when any measured</text>
+  <text x="70" y="973" fill="#425F62" font-family="Arial, Helvetica, sans-serif" font-size="15.5" font-weight="400" text-anchor="start">role finishes its turn;</text>
   <text x="70" y="994" fill="#425F62" font-family="Arial, Helvetica, sans-serif" font-size="15.5" font-weight="400" text-anchor="start">never blocks the session.</text>
   <rect x="316" y="868" width="244" height="150" rx="8" fill="#E7F4EF" stroke="#14685C" stroke-width="1.4" />
   <text x="332" y="894" fill="#14685C" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="700" text-anchor="start">BUILT · STEP 1</text>

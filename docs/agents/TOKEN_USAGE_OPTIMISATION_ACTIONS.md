@@ -37,10 +37,12 @@ The planned loop appears as the bottom band of the [token-usage diagram](../diag
   - exact-row backlog packets;
   - batched coordinator checks.
 - **Never automatic (always the PM):** removing or skipping independent review, tests or security checks; changing engineer or reviewer models; pushing to `main`; production data or deployments. A proposal outside the allowlist waits for the PM.
-- **Open PM points:**
-  1. Should the hook also cover backlog and coordinator runs?
-  2. Should the analyst run after every run, or only when a gate fails?
-  3. Each fix needs at least 5 comparable runs.
-  4. A `tools:` change takes effect only in a new session.
+- **PM decisions (5 December 2026):**
+  - The hook measures engineer, reviewer and backlog runs when each subagent finishes.
+  - The coordinator is measured at the end of each of its turns and grouped under the workflow ID.
+  - The Haiku analyst runs after every measured run, even when all gates pass.
+- **Known limits:**
+  - Each fix needs at least 5 comparable runs: 2 to start a trial and 3 to judge it.
+  - A `tools:` change takes effect only in a new session.
 
 Do not add a paid integration or migrate the backlog just to collect counters already available locally. Reassess external tools only if a measured coordination need remains. No integration, permission weakening, lifecycle hook or background schedule is introduced by this change.

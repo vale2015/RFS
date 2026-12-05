@@ -95,7 +95,7 @@ Every delivery workflow uses tokens. The project measures them locally from Clau
 
 ```mermaid
 flowchart LR
-  R[Engineer or reviewer run ends] --> H[Hook: measure the run]
+  R[Engineer, reviewer, backlog or coordinator run ends] --> H[Hook: measure the run]
   H --> G{Per-role gates}
   G -->|pass| L[(Counters-only record)]
   G -->|fail| F[Rule-based fix + Haiku analyst]

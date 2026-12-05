@@ -196,7 +196,7 @@
         <mxCell id="54" parent="61" vertex="1" value="not establish subscription charges." style="text;html=0;whiteSpace=nowrap;overflow=visible;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=19;fontColor=#142F35;fontStyle=0;spacing=0;">
           <mxGeometry x="228" y="41" width="1035" height="22.04" as="geometry" />
         </mxCell>
-        <mxCell id="1001" parent="1" vertex="1" value="AUTOMATIC LOOP (#96) · after every engineer or reviewer run" style="text;html=0;whiteSpace=nowrap;overflow=visible;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#14685C;fontStyle=1;spacing=0;">
+        <mxCell id="1001" parent="1" vertex="1" value="AUTOMATIC LOOP (#96) · after every engineer, reviewer, backlog and coordinator run" style="text;html=0;whiteSpace=nowrap;overflow=visible;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#14685C;fontStyle=1;spacing=0;">
           <mxGeometry x="54" y="815.20" width="900" height="19.20" as="geometry" />
         </mxCell>
         <mxCell id="1002" parent="1" vertex="1" value="" style="rounded=1;arcSize=4;fillColor=#FFFFFF;strokeColor=#B7CAC6;strokeWidth=1.4;dashed=1;">
@@ -208,10 +208,10 @@
         <mxCell id="1004" parent="1" vertex="1" value="Measure every run" style="text;html=0;whiteSpace=nowrap;overflow=visible;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=20;fontColor=#142F35;fontStyle=1;spacing=0;">
           <mxGeometry x="70" y="908.00" width="204" height="24.00" as="geometry" />
         </mxCell>
-        <mxCell id="1005" parent="1" vertex="1" value="Fires when an engineer" style="text;html=0;whiteSpace=nowrap;overflow=visible;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=15.5;fontColor=#425F62;fontStyle=0;spacing=0;">
+        <mxCell id="1005" parent="1" vertex="1" value="Fires when any measured" style="text;html=0;whiteSpace=nowrap;overflow=visible;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=15.5;fontColor=#425F62;fontStyle=0;spacing=0;">
           <mxGeometry x="70" y="939.60" width="204" height="18.60" as="geometry" />
         </mxCell>
-        <mxCell id="1006" parent="1" vertex="1" value="or reviewer finishes;" style="text;html=0;whiteSpace=nowrap;overflow=visible;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=15.5;fontColor=#425F62;fontStyle=0;spacing=0;">
+        <mxCell id="1006" parent="1" vertex="1" value="role finishes its turn;" style="text;html=0;whiteSpace=nowrap;overflow=visible;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=15.5;fontColor=#425F62;fontStyle=0;spacing=0;">
           <mxGeometry x="70" y="960.60" width="204" height="18.60" as="geometry" />
         </mxCell>
         <mxCell id="1007" parent="1" vertex="1" value="never blocks the session." style="text;html=0;whiteSpace=nowrap;overflow=visible;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=15.5;fontColor=#425F62;fontStyle=0;spacing=0;">
